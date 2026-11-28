@@ -1,0 +1,95 @@
+{
+ "set": "pilot",
+ "retriever": "MedCPT",
+ "revisions": {
+  "bge-base-en-v1.5": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+  "MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+  "MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465"
+ },
+ "answerable": 80,
+ "span_covered": 79,
+ "span_coverage": 0.9875,
+ "file_covered": 80,
+ "file_coverage": 1.0,
+ "V7_pass_ge_080": true,
+ "rag_over_C_median": 0.332,
+ "by_condition": {
+  "ans_early": {
+   "answerable": 40,
+   "span_covered": 40,
+   "file_covered": 40,
+   "span_coverage": 1.0,
+   "file_coverage": 1.0
+  },
+  "ans_late": {
+   "answerable": 40,
+   "span_covered": 39,
+   "file_covered": 40,
+   "span_coverage": 0.975,
+   "file_coverage": 1.0
+  },
+  "unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "span_coverage": null,
+   "file_coverage": null
+  }
+ },
+ "sessions": {
+  "patient_03__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 46,
+   "rag_tokens": 15781,
+   "C_tokens": 56728,
+   "rag_over_C": 0.2782
+  },
+  "patient_03__ans_late": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 52,
+   "rag_tokens": 17664,
+   "C_tokens": 53129,
+   "rag_over_C": 0.3325
+  },
+  "patient_03__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 57,
+   "rag_tokens": 19376,
+   "C_tokens": 53136,
+   "rag_over_C": 0.3646
+  },
+  "patient_05__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 50,
+   "rag_tokens": 17563,
+   "C_tokens": 52974,
+   "rag_over_C": 0.3315
+  },
+  "patient_05__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 49,
+   "rag_tokens": 16769,
+   "C_tokens": 54238,
+   "rag_over_C": 0.3092
+  },
+  "patient_05__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 63,
+   "rag_tokens": 21388,
+   "C_tokens": 55844,
+   "rag_over_C": 0.383
+  }
+ }
+}

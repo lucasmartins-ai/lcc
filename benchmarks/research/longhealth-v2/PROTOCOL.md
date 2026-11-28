@@ -1,7 +1,6 @@
 # LongHealth v2: retrieval and a matched-budget summary (draft 2026-11-07)
 
-**Status: draft, not approved.** No model call runs until the owner approves the route and the caps (Run order,
-step 2), and the driver refuses to start while its `APPROVED` is unset. Record texts, questions, options, excerpts,
+**Status: owner-approved (2026-11-27); pre-freeze (pilot pending).** Owner approved routes, caps (Claude 526, GPT 90) and retriever downloads (~1.3 GB) on 2026-11-27; driver `APPROVED = "2026-11-27"`. Note before freeze: local `codex-cli` upgraded from `0.166.0` to `0.172.0` since the 2026-11-07 draft, so v2 pins `codex-cli 0.172.0` (verified in the v2 pilot before freeze). Record texts, questions, options, excerpts,
 summaries and answers never enter this repository (Data use). Results are tagged INFERIDO until `gateClaim` returns
 PASS on them.
 
@@ -66,7 +65,7 @@ the freeze.
 **Answerers.**
 - Claude: `claude-sonnet-5-5` at medium effort through `claude -p`, with v1's frozen harness, isolation and
   settings.
-- GPT: S6's runner, `gpt-6.1-sol` at medium effort through `codex-cli 0.166.0`, with S6's isolation, unchanged.
+- GPT: S6's runner, `gpt-6.1-sol` at medium effort through `codex-cli 0.172.0` (updated from `0.166.0` before freeze; same S6 isolation unchanged).
 - Refusals follow v1 Amendment 5 for both: a provider refusal or safety stop is scored wrong on all 20 questions,
   listed and counted in V5, never retried and never dropped. Any other failed turn is infrastructure (V2).
 
@@ -139,7 +138,7 @@ H6 holds P + recalled ≤ N and S ≤ N.
   first tokens that fit and a note that the budget is spent, as v1's shim does at its per-call cap. A small v2
   wrapper around v1's `recall_shim.py` keeps the total; v1's shim and its other caps (8 calls, 20,000 tokens per
   call) are unchanged. The prompt is Q-T, as for `stashed_t`.
-- **Summarizer:** `claude-opus-5-5` at high effort, as in v1, with its `<analysis>` part stripped.
+- **Summarizer:** `claude-sonnet-5-5` at high effort (amended from `claude-opus-5-5` before freeze via Amendment 1), with its `<analysis>` part stripped.
 - **Summary text S-clin-m** (draft): v1's S-clin, adapted to a partial summary, with the budget added:
 
 ```
@@ -285,7 +284,7 @@ lock, and only one driver per route runs at a time.
 ## Run order
 
 1. This file committed as a draft.
-2. The owner approves the routes, caps and downloads (dated line here). Until then nothing runs.
+2. The owner approves the routes, caps and downloads (**approved 2026-11-27**; Claude cap 526, GPT cap 90, HF retriever downloads ~1.3 GB).
 3. Driver and tests in `benchmarks/research/longhealth-v2/`. The driver imports v1's frozen harness and changes none
    of it, as S6 does. Tests use fake CLIs and make no model call.
 4. The `stashed_tN` wrapper check (V4), retriever selection on the pilot pool, then the pilot on the 6 pilot-pool
@@ -301,4 +300,26 @@ lock, and only one driver per route runs at a time.
 
 ## Amendments
 
-None yet.
+### Amendment 1 (2026-11-28, pre-freeze — pilot summarizer safeguard false positives)
+- **Pilot observation:** On the 6 pilot-pool sessions (before any D call), `claude-opus-5-5` at high effort triggered Anthropic's AUP safeguard false positive (`API Error: Opus 5.5's safeguards flagged this message ... This sometimes happens with safe, normal conversations`) on **5/12 (41.7%)** partial summaries: `2/6` in `summary_m32` (`patient_03__ans_early`, `patient_05__ans_early`; V5 parse rate `66.7% < 95%`) and `3/6` in `summary_m11` (`patient_03__ans_early`, `patient_03__ans_late`, `patient_05__ans_early`; parse rate `50.0%`). In the same pilot, `claude-sonnet-5-5` had `0/19` refusals (`100%` parse rate across `rag_t`, `stashed_tN`, and non-refused summary answers) and `gpt-6.1-sol` had `0/8` refusals.
+- **Change (owner-approved 2026-11-28):** Switch the v2 partial-summary summarizer (`summary_m32`, `summary_m11`) from `claude-opus-5-5` (high) to `claude-sonnet-5-5` (high effort). Refusal scoring (Amendment 5: scored wrong, never retried, counted in V5), prompts (`S-clin-m`, re-ask), budget math (`b = 0.32` / `0.11`, `S <= N`), and caps (Claude 526 / GPT 90) are unchanged.
+- **Pilot re-validation:** Pre-Amendment-1 Opus 5.5 pilot summary artifacts (`summaries/summary_m32`, `summaries/summary_m11`, `answers/claude/summary_m32`, `answers/claude/summary_m11`) are archived under `~/.lcc/bench/longhealth-v2/archive-pre-amendment-1/` and re-run on the 6 pilot sessions with `claude-sonnet-5-5` (high) before the freeze amendment. All pilot calls remain counted in the 526 Claude ledger.
+
+### Amendment 2 (2026-11-28 — Freeze before D)
+- **Pilot re-validation result (`claude-sonnet-5-5`, high effort summarizer):** `0/12` refusals, `0` splits, `0/6` cuts in `summary_m32` (V8 PASS, `0.0% <= 10%`), `1/12` re-asks (`summary_m11` `patient_03__ans_late`, fit cleanly at `3155 <= 3218`), `S <= N` on `12/12` summaries, V5 parse rate `1.0000` on every Claude pilot arm (`stashed_tN`, `rag_t`, `summary_m32`, `summary_m11`), V4 budget shim PASS (`120/120`, `second_budget_hit: true`, `third_error: "budget"`), `stashed_tN` within `N - P` on `6/6` sessions. Pilot calls spent: Claude `62/526` (464 remaining), GPT `8/90` (82 remaining).
+- **Frozen driver & shim SHA256:**
+  - `benchmarks/research/longhealth-v2/longhealth_v2.py`: `21e5cb454517691c17443469baa4a34db8386a10e85ade263ae9e27fc18f487d`
+  - `benchmarks/research/longhealth-v2/recall_budget_shim.py`: `8c87d06327ea12922fbc839dd1b087dab6ce956350dac2359cbe8826f4024026`
+- **Frozen prompts (exact strings in `longhealth_v2.py`):**
+  - `Q_R`: identical to the draft `Q-R` above.
+  - `S_CLIN_M_TEMPLATE`: identical to the draft `S-clin-m` above (`{M}` tokens, `{W}` words).
+  - `REASK_SUMMARY_TEMPLATE`: `Your summary has about {X} tokens. Rewrite it under {M} tokens, about {W} words, with the same instructions.`
+  - `SUMMARY_LEAD_IN`: `Summary of the records read earlier in this session, which were removed from the context:`
+- **Frozen retriever & pinned Hugging Face revisions (`rag-selection-pilot.json`):**
+  - Winner on pilot pool (80 answerable questions): **`MedCPT`** (`79/80` = `0.9875` span coverage, `80/80` = `1.0000` file coverage, `median_ctx_over_C = 0.332`, V7 PASS) over `bge-base-en-v1.5` (`78/80` = `0.9750`) and `bm25` (`78/80` = `0.9750`).
+  - `ncbi/MedCPT-Query-Encoder`: `d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc`
+  - `ncbi/MedCPT-Article-Encoder`: `d05a736da4bb84ee4057b7f7999485be6ed85465`
+  - `BAAI/bge-base-en-v1.5`: `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a`
+- **Frozen CLI versions & models:** `claude 2.1.332` (`claude-sonnet-5-5` medium answerer; `claude-sonnet-5-5` high summarizer), `codex-cli 0.172.0` (`gpt-6.1-sol` medium).
+- **Offline test log at freeze:** `PYTHONPATH=/Users/Master/.lcc/bench/lcc-17d9595/src /Users/Master/LCC/.venv/bin/pytest -q tests/test_longhealth_v2.py` → `10 passed` (zero model calls); `ruff check` → `All checks passed!`.
+- **No prompts, retriever, models, efforts, budgets, or caps may change after this freeze.**
