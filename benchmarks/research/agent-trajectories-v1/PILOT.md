@@ -28,3 +28,24 @@ gold fits it: distractors come from other calls, whose outputs do not match the 
 matches options to the input, either from what the input implies or from knowledge of the public repository. So the
 questions measure "which output fits this call", not "was this output retained". The freeze is on hold until the owner
 decides what to do.
+
+## Second pilot (Amendment 3, same-input distractors), gates first
+
+- Set: 8 sessions in 4 of the first pilot's 5 repositories (`python-markdownify` has no session left that passes
+  the supply rule), 82 questions (29 SD, 37 IV, 16 U). Audit: 0 problems. Stash checks: 8/8 ok.
+- Eligibility under Amendment 3: 589 of 1,170 sessions. The D draw would give 115 sessions in 63 repositories, with
+  417 SD questions planned and power 0.54 (it was 0.67).
+- Only the `none` arm ran (8 calls; 49 of 800 used in all). By Amendment 3 item 6, the run stops here.
+
+| `none` (options only) | SD | IV |
+|---|---|---|
+| first pilot | 0.765 (34) | 0.660 (50) |
+| second pilot | 0.517 (29) | 0.514 (37) |
+
+**V3 fails again** (limit 0.35, chance 0.20). Same-input distractors removed part of the cue, not all of it.
+
+Breakdown of the `str_replace_editor` items, with no further calls: views that carry a `view_range` score 0.57
+(40 items), views without one 0.40 (15 items). In 48 of 55 items the gold line also appears in another trajectory's
+output of the same input; the distractors, being absent from C, come from other parts of the file or from another
+trajectory's variant of it. A model that knows the public repository can place the gold inside the shown range, or
+tell the original line from an injected bug.
