@@ -376,6 +376,67 @@ No data from this study trains or tunes any lcc ranker or judge.
 - LongMemEval: multi-session chat memory with unanswerable questions.
 - A second answerer (S6 above).
 
+## Approval
+
+- 2026-11-29: the owner approved, as written above, the data source (`SWE-bench/SWE-smith-trajectories` at
+  `08e109b4a59eaeebf80e4675cd125d42e7ac99a4`, split `tool`, 8 parquet files, 1,077,271,863 bytes), the route
+  (Claude Sonnet 5.5, medium effort, subscription `claude -p`), the cap (800 CLI calls, retries included) and H1's
+  margin (−0.05). Part B starts only after Part A's measured results are reported to the owner.
+
 ## Amendments
 
-None yet.
+### Amendment 1 (2026-11-29, before Part A and before any pilot answer)
+
+The data was downloaded and surveyed in full; no compaction verdict had been read when this was written. Only
+row counts and message shapes informed it.
+
+1. **Shape.** Of 24,100 rows, 9,116 carry native tool calls (assistant `tool_calls` and `tool` messages). The
+   other 14,984 are text-only: SWE-agent ran without function calling there, and each observation is a `user`
+   message whose text starts `OBSERVATION:`. Models: `claude-3-7-sonnet-20250219` 17,715 rows (5,874 with tool
+   calls), `claude-3-5-sonnet-20241022` 5,751 (2,714), `gpt-4o-2024-08-06` 634 (528). The tool-call rows span
+   128 repositories and three tools (`str_replace_editor`, `bash`, `submit`); every tool message carries exactly
+   one id, every block is text, and every `arguments` parses to an object.
+   - No conversion rule makes a text-only row unconvertible, so they convert, with no tool call. lcc compacts
+     tool results only, so A1–A4 hold on them trivially and A5 is 0. Their observations are **not** parsed into
+     tool results: that would be a new rule written after seeing the data.
+   - Part A therefore reports every check on two strata: all convertible rows, and rows with at least one tool
+     call. **The second is the headline.** Each mode also reports the sessions where it changed at least one
+     result, so a pass on unchanged sessions is not read as evidence.
+   - Part B is unaffected: a text-only row has no target, so it is never eligible.
+2. **Conversion details** the draft left open. A SWE-agent message keeps its text under `content`. A `content`
+   that is a string is one text block (3,248 tool messages). `cache_control` is dropped with `thought`, `action`,
+   `agent` and `message_type`. A role other than the four above is unconvertible (`unknown_role`; none occur).
+3. **A5's measure.** The tokens of a transcript are the sum, over every message text, call input (canonical
+   JSON) and result text, of each one tokenized alone with lcc's `count_tokens(…, "gpt-4.1")` (the request's
+   default model). The harness refuses to report A5 if a count is not exact.
+4. **Changed results.** The results of `C` not kept verbatim in `C'`, counted as a multiset of (id, text),
+   because ids may repeat.
+5. **Pin.** LCC `origin/main` `ff1e7d5` (2026-11-29), in the detached worktree `~/.lcc/bench/lcc-ff1e7d5`
+   with a clean tree. The draft named `a80eae3`. Since then `transcript*.py` and the token counter have not
+   changed, but `specialist.py` (the `auto` ranker) now calls an optional Rust accelerator when a built library
+   is present. Every pass sets `LCC_DISABLE_RUST=1`, so `auto` runs the pure-Python path on every machine. The
+   passes also set `LCC_LEDGER=`, `LCC_REQUEST_LOG=` and `HF_HUB_OFFLINE=1`.
+6. **A3 in practice.** There are two whole passes, run one after the other, with `PYTHONHASHSEED` 1 and 2, each
+   from its own empty working directory and with a fresh stash root. Pass 2 only compacts and hashes. The
+   summary refuses to compare passes that share a seed, a working directory or a pin.
+7. **Receipt.** The committed receipt (`receipt-part-a.jsonl.gz`) keeps per session and mode the sha256 of
+   `C'`, the blob count and the sha256 of the sorted list of blob hashes. The full lists stay under the private
+   root, where Part B compares against them.
+8. **Run order.** The owner asked for the full Part A before any Part B call. Part A gets its own freeze, below,
+   committed before the full run: the pin, the sha256 of the Part A files (`trajectories.py`, `part_a.py`,
+   `export_rows.py`), the data hashes, the repository rule and the green test log. Part B's freeze (Run order
+   step 4) follows its pilot and covers the Part B files. Part A's files do not change after their freeze.
+
+### Part A freeze (2026-11-29, before the full Part A run)
+
+- LCC pin: `ff1e7d5af87a7e5d09c7a6e2ab140b217876c48e`, detached worktree, 0 changed files; Python 3.14.3.
+- Data: the 8 parquet files at `08e109b…`, sha256 pinned in `export_rows.py` and equal to the Hub's LFS sha256.
+- Repository rule: `^(.+)\.[0-9a-f]{8}\.[^.]+$` on `instance_id` (`trajectories.REPO_RE`, unit-tested).
+- sha256 of the Part A files:
+  - `trajectories.py` `da7bba0afdd6c97b755350b1ae6959b46178c49df9dd8106b6bd52393b6af733`
+  - `part_a.py` `d35139a9d4899c6976de40a05f9a732a2f64a37aeba1b8daa59264e34e4fd293`
+  - `export_rows.py` `29d38c75e8d2fddc12fdc5c7bda4f2d30af2469d4fe9df6ee63ae9f74ecb362a`
+  - `tests/test_agent_trajectories_v1.py` `9b3b113e03f22a6dfb5a3064f3ca837667312be2c33074966585df77030fc4d1`
+- Green test log: `freeze-part-a-tests.log` (36 passed). The harness had an independent code review (Codex)
+  before this freeze; four of its five findings were fixed, and the fifth asked for a check the protocol does not
+  make (`auto` may change a kept result's text).
