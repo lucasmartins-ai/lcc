@@ -440,3 +440,74 @@ row counts and message shapes informed it.
 - Green test log: `freeze-part-a-tests.log` (36 passed). The harness had an independent code review (Codex)
   before this freeze; four of its five findings were fixed, and the fifth asked for a check the protocol does not
   make (`auto` may change a kept result's text).
+
+### Amendment 2 (2026-11-29, after the pilot draw and before any pilot answer)
+
+Written after the Part B harness was built and the pilot questions were generated and read by the operator, before
+any answer call except the V4 toolcheck. No pilot answer existed. It pins what the draft left open and closes three
+cues the operator found by reading the generated pilot questions.
+
+1. **"Occurs" means occurs as a substring.** A unique line occurs once, as a substring, across all tool-result
+   texts of `C`, and not as a substring of any message text, any call input (rendered as below) or any string value
+   inside a call input. A distractor or U option must not occur as a substring anywhere in those texts of `C`. The
+   check is substring, not line equality, because a line can sit inside a longer line of another output (an editor
+   view of a file whose content `cat` printed earlier), and line equality would leave a stashed gold visible.
+2. **Line normalization (cue found in the pilot).** Every candidate line (gold, distractor, U option) is the raw
+   line stripped, with one leading line number followed by spaces or a tab removed (`^[0-9]+[ \t]+`), then stripped
+   again. Editor views print `   253\t<code>`: kept, the number let an answerer rule options in or out against the
+   question's `view_range`. All rules (length, letter, uniqueness, absence) apply to the normalized line, and an
+   option is a substring of the output line it came from.
+3. **Lines that name the call (cue found in the pilot).** A gold, distractor or U option must not contain any
+   single-line string value of 8 or more characters (stripped) from the named call's input, such as its path or
+   command. An editor header that repeats the viewed path would otherwise be the gold read off the question.
+4. **Editor template lines (cue found in the pilot)** are never candidates: `... eliding lines a-b ...` (a line range
+   to compare with `view_range`) and lines containing ``Here's the result of running `cat -n` `` (a path).
+5. **Sizes.** A target has at least 1,024 bytes of UTF-8 and at least 5 lines as `str.splitlines` counts them (the
+   counts the stash pointer prints). **SD** means its text in `C'` fully matches the stash pointer form; **IV** means
+   byte-identical; a result replaced by a lossless pointer is neither.
+6. **Eligibility computation.** `stashed` is recomputed at the pin, with Part A's settings, on the 2,767 tool-call
+   rows with at least 3 Part A blobs (a row with fewer cannot have 3 SD targets). Every recomputed `C'` has the same
+   `payload_sha` and the same blob list as Part A pass 1 (2,767 of 2,767). Result: **1,170 eligible sessions in 92
+   repositories, 73 of them with at least 2** (`draw-part-b.json`, `eligibility-receipt.jsonl.gz`).
+7. **Rendering.** One block per non-empty message text, per call (input as `json.dumps(input, ensure_ascii=False)`)
+   and per result (labelled with its call's tool), in LongHealth v1's `render` form; the message number is the index
+   in `C`.
+8. **Question wording.** It names the **call's** message number; the input is the first 200 characters of the
+   rendered input, followed by `…` when cut. Block: `Questions:`, then per question
+   `Q<n>. In the output of the <tool> call at m<NNNN> (input: <…>), which of these lines appears?` and the options as
+   `A: <line>` to `E: <line>`, plus `F: This session does not let me tell.` in the session arms.
+9. **Seeds.** `random.Random(f"{traj_id}:targets")` draws, in this order: the SD targets (a sample of the sorted
+   list), the IV targets, then for each target in message order (SD, then IV) its gold (from the sorted unique
+   lines), its distractors and the option shuffle; then the two U message numbers (a sample without replacement),
+   the shuffle of candidate source calls and each U option shuffle. A U anchor and its four companions come from
+   `random.Random(f"{traj_id}:u:<m>:<k>")`; the other-repository fallback order from
+   `random.Random(f"{traj_id}:fallback")`; the question order from `random.Random(f"{traj_id}:order")`.
+10. **Distractor tiers.** Same repository and same tool; same repository, any tool; other repositories, same tool;
+    other repositories, any tool. A tier is used only for what the earlier ones did not fill.
+11. **U source call.** Calls of other trajectories of the same repository whose stripped rendered input equals no call
+    input of `C`, in the shuffled order; the first whose output has an anchor and four companions under the rules.
+12. **Draws.** The pilot's repositories are taken in the order sampled, two sessions each from the same generator.
+    For D, the pilot repositories are removed **before** the sort and shuffle. The walk ran out at **155 sessions in
+    87 repositories with 567 planned SD questions** (2 per repository caps it), short of 770: H1 is reported with that
+    power (0.67 under the Power assumptions).
+13. **Context.** The toolcheck envelope reports a 1,000,000-token context window for `claude-sonnet-5-5`; the
+    largest eligible rendered `C` is about 170k tokens (gpt-4.1 count). No size cap applies.
+14. **Recall shim.** LongHealth v1's `recall_shim.py`, unchanged, with `RECALL_MAX_CALLS=16` (LongHealth used 8: one
+    answer may need five stashed targets plus line-range follow-ups) and the per-call cap of 20,000 tokens. The MCP
+    server gets `LCC_LEDGER=`, `LCC_REQUEST_LOG=`, `LCC_DISABLE_RUST=1` and the offline flags.
+15. **Arms.** `full_t` gets the session's stash, as written (LongHealth v1 gave it an empty one). `none` shows every
+    question with options A–E; its U questions are not scored. System prompts: `You answer questions about a
+    coding-agent session from the context you are given. You have one tool, recall.` (tool arms), the same ending
+    `You have no tools.` (`stashed_0`), and `You answer multiple-choice questions.` (`none`).
+16. **Run order.** Session-major, arms `full_t`, `stashed_t`, `stashed_0`, `none` per session, so a spent cap drops
+    whole sessions. Before any arm call, an offline audit must report 0 problems: every SD gold absent from rendered
+    `C'` and present once in `C`, every IV gold present in `C'`, every distractor and U option absent from `C`, no
+    option naming the call input, no U input equal to a call input of `C`, five distinct options. D's location
+    receipt is committed before the first D call; the harness refuses otherwise.
+17. **Parsing.** One answer per line, `Q<n>: <letter>`, also accepting a bare number, `.` or `)` after it, and
+    markdown bold or a parenthesis around the letter; the first line for a number wins.
+18. **Stash check.** A selected session's recomputed `C'` must match Part A pass 1 in `payload_sha` and in its blob
+    list, and pass A1; otherwise its `stashed_t` questions are scored wrong and the session is listed.
+19. **Tests.** Part B's tests live in `tests/test_agent_trajectories_v1_part_b.py`, so the Part A freeze's test-file
+    hash stays valid.
+20. **Calls so far:** 1 (the V4 toolcheck, passed). Planned: pilot 40, D 620; 139 left for retries under the cap.
