@@ -538,6 +538,8 @@ def test_v2_accuracy_table():
 
 def test_v2_primary_table():
     rows = table("Study 2 primary contrasts")
+    head = DOC[DOC.index("Table: Study 2 primary contrasts") :].split("\n|", 1)[1].split("\n", 1)[0]
+    assert [c.strip() for c in head.split("|")][4:6] == ["95% CI", "98.33% CI"]
     prim, s12 = V2["primaries"], V2["S12_bonferroni_9833"]
     keys = {
         "H4": "H4_stashed_t_minus_rag_t_A",
@@ -558,22 +560,20 @@ def test_v2_primary_table():
 
 def test_v2_secondary_table():
     c = V2["secondaries"]["contrasts"]
-    want = [
-        c[k]
-        for k in (
-            "S9_stashed_t_vs_summary_m32_A",
-            "S9_stashed_t_vs_summary_m32_E",
-            "S9_stashed_t_vs_summary_m11_A",
-            "S9_stashed_t_vs_summary_m11_E",
-            "S11_GPT_stashed_t_vs_rag_t_A",
-            "S11_GPT_stashed_t_vs_rag_t_E",
-            "S11_GPT_full_t_vs_rag_t_A",
-        )
-    ]
-    cells = [v[0] for v in table("Study 2 secondary contrasts").values()]
-    assert len(cells) == len(want)
-    for cell, t in zip(cells, want, strict=True):
-        assert same2(cell, t["diff"], t["lo"], t["hi"]), cell
+    labels = {
+        "S9: `stashed_t − summary_m32`, A": "S9_stashed_t_vs_summary_m32_A",
+        "S9: `stashed_t − summary_m32`, E": "S9_stashed_t_vs_summary_m32_E",
+        "S9: `stashed_t − summary_m11`, A": "S9_stashed_t_vs_summary_m11_A",
+        "S9: `stashed_t − summary_m11`, E": "S9_stashed_t_vs_summary_m11_E",
+        "S11, GPT: `stashed_t − rag_t`, A": "S11_GPT_stashed_t_vs_rag_t_A",
+        "S11, GPT: `stashed_t − rag_t`, E": "S11_GPT_stashed_t_vs_rag_t_E",
+        "S11, GPT: `full_t − rag_t`, A": "S11_GPT_full_t_vs_rag_t_A",
+    }
+    rows = table("Study 2 secondary contrasts")
+    assert list(rows) == list(labels)
+    for label, key in labels.items():
+        t = c[key]
+        assert same2(rows[label][0], t["diff"], t["lo"], t["hi"]), label
 
 
 def test_v2_gpt_table():
@@ -585,7 +585,7 @@ def test_v2_gpt_table():
         assert cells == [frac(t["A"]), frac(t["E"])], arm
     # S6's stashed_t and full_t are the v1 S6 runs, unchanged
     s6 = _load(HERE / "results-s6.json")["table"]
-    assert all(gpt[f"gpt_{a}"]["A"] == s6[a]["A"] for a in ("full_t", "stashed_t"))
+    assert all(gpt[f"gpt_{a}"][m] == s6[a][m] for a in ("full_t", "stashed_t") for m in ("A", "E"))
 
 
 def test_v2_token_table():
@@ -608,7 +608,9 @@ def test_v2_per_patient_table():
     )
     assert list(rows) == sorted(prim[keys[0]]["per_patient"])
     for patient, cells in rows.items():
-        assert same(" ".join(cells), *(prim[k]["per_patient"][patient] for k in keys)), patient
+        assert len(cells) == len(keys), patient
+        for cell, k in zip(cells, keys, strict=True):
+            assert same(cell, prim[k]["per_patient"][patient]), (patient, k)
 
 
 def _hits(pattern: str) -> list[tuple[str, ...]]:
@@ -642,6 +644,16 @@ def test_v2_prose_in_context():
     check(
         r"scored (\S+) points higher on answerable questions \(95% CI (\S+) to (\S+)\)", *trio(h4)
     )
+    abstract = DOC[: DOC.index("# Introduction")]
+    h4_abstract = r"stashed arm with recall scored (\S+) points higher on answerable questions \(95% CI (\S+) to (\S+)\)"
+    hit = re.search(h4_abstract.replace(" ", r"\s+"), abstract)
+    assert hit and same2(" ".join(hit.groups()), *trio(h4))
+    s9s = V2["secondaries"]["S9_summaries"]
+    exact(
+        r"over the (\d+) sessions \(`summary_m11` (\d+)\)",
+        s9s["summary_m32"]["n_finals"],
+        s9s["summary_m11"]["n_finals"],
+    )
     check(r"the same contrast was (\S+) points \(95% CI (\S+) to (\S+)\)", *trio(gpt))
     check(r"also passed \(H5\): (\S+) points \(95% CI (\S+) to (\S+)\)", *trio(h5))
     check(r"was ahead by (\S+) points \(95% CI (\S+) to (\S+)\)", *trio(h6))
@@ -655,12 +667,14 @@ def test_v2_prose_in_context():
     )
     budget = c["S9_stashed_tN_vs_stashed_t_E"]
     check(
-        r"cost the stash (\S+) points on E against uncapped `stashed_t` \(S9, (\S+) to (\S+)\)",
-        *trio(budget),
+        r"scored (\S+) points below uncapped `stashed_t` on E, with a CI that includes 0 \(S9, (\S+) to (\S+)\)",
+        -budget["diff"],
+        budget["lo"],
+        budget["hi"],
     )
     lead = c["S9_stashed_t_vs_summary_m32_E"]["diff"]
     check(
-        r"the cap cost the stash (\S+) points on E, most of the (\S+)-point lead",
+        r"The capped stash\s+was (\S+) points below the uncapped one on E, and the uncapped one was (\S+) points above the same summary",
         -budget["diff"],
         lead,
     )
@@ -800,4 +814,14 @@ def test_evidence_page_sections_4_and_5_have_sources():
         )
     )
     assert {"+3.61", "+5.57", "94.31", "+0.0023"} <= _tokens(text)
+    h4, gpt = (
+        V2["primaries"]["H4_stashed_t_minus_rag_t_A"],
+        V2["secondaries"]["contrasts"]["S11_GPT_stashed_t_vs_rag_t_A"],
+    )
+    row = re.search(
+        r"\| v2 H4: vs MedCPT retrieval[^|]*\| \*\*(\S+)\*\* \| (\S+) to (\S+) \|", part
+    )
+    assert row and same2(" ".join(row.groups()), h4["diff"], h4["lo"], h4["hi"])
+    g = re.search(r"GPT-6\.1-sol as\s+the answerer: (\S+) \((\S+) to (\S+)\)", part)
+    assert g and same2(" ".join(g.groups()), gpt["diff"], gpt["lo"], gpt["hi"])
     assert sorted(_tokens(text) - _derived() - reports - millions) == []
