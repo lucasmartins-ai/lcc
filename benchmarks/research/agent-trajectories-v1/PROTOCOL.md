@@ -510,4 +510,9 @@ cues the operator found by reading the generated pilot questions.
     list, and pass A1; otherwise its `stashed_t` questions are scored wrong and the session is listed.
 19. **Tests.** Part B's tests live in `tests/test_agent_trajectories_v1_part_b.py`, so the Part A freeze's test-file
     hash stays valid.
-20. **Calls so far:** 1 (the V4 toolcheck, passed). Planned: pilot 40, D 620; 139 left for retries under the cap.
+20. **Option lengths (Codex review, before any pilot answer).** Distractors and U companions have a length within a
+    factor √2 of the gold's (or the anchor's), inside the draft's half-to-double, so every two options are within a
+    factor 2 of each other and length never singles out the gold. The independent code review (Codex) of `part_b.py`
+    ran here; its other four findings (toolcheck log reset on a cached rerun, an interrupted attempt not counted,
+    `build` on an unfinished eligibility file, a result without a call) were fixed.
+21. **Calls so far:** 1 (the V4 toolcheck, passed). Planned: pilot 40, D 620; 139 left for retries under the cap.

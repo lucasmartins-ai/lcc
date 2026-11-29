@@ -276,7 +276,9 @@ def classify(sess: Session, compacted: list[dict]) -> dict[str, list[tuple[int, 
     cp = results_map(compacted)
     out: dict[str, list[tuple[int, int]]] = {"SD": [], "IV": []}
     for i, j, rid, text in sess.results:
-        avoid = naming(sess.calls[rid][2]) if rid in sess.calls else ()
+        if rid not in sess.calls:
+            continue
+        avoid = naming(sess.calls[rid][2])
         if not big_enough(text) or not sess.unique_lines(text, first_only=True, avoid=avoid):
             continue
         new = cp.get((i, j))
@@ -486,10 +488,11 @@ class Pools:
 
 def draw_options(rng: random.Random, ref: str, tiers, sess: Session, n: int = 4,
                  avoid: tuple[str, ...] = ()) -> list[str] | None:
-    """n lines from the first tiers that have them: length within half and double of `ref`, absent from C, distinct,
-    containing none of `avoid`."""
+    """n lines from the first tiers that have them: absent from C, distinct, containing none of `avoid`, and with a
+    length within a factor sqrt(2) of `ref` (inside the protocol's half-to-double), so every two options are within
+    a factor 2 of each other and length never singles out the reference (Codex review)."""
     picked: list[str] = []
-    lo, hi = len(ref) / 2, len(ref) * 2
+    lo, hi = len(ref) / math.sqrt(2), len(ref) * math.sqrt(2)
     for tier in tiers:
         cand = [s for s in tier() if lo <= len(s) <= hi and s != ref and s not in picked and not names(s, avoid)]
         rng.shuffle(cand)
@@ -596,6 +599,8 @@ def phase_build(which: str) -> None:
     os.environ.update(ENV)
     pa = part_a_index()
     pools = Pools()
+    if len(pools.rows) != len(pa):
+        raise SystemExit(f"eligibility covers {len(pools.rows)} of {len(pa)} tool-call rows; finish it first")
     for t in sorted(selected(which), key=lambda x: (pools.rows[x]["repo"], x)):
         out = sdir("sessions", f"{t}.json")
         if out.exists():
@@ -765,6 +770,9 @@ def cached(path: Path, fn, max_attempts: int = 3) -> dict | None:
         if attempts >= max_attempts:
             break
         attempts += 1
+        # recorded before the call: an interrupted attempt still counts toward max_attempts
+        wj(path, {"ok": False, "attempts": attempts, "error": "started", "retry_usage": wasted,
+                  "max_attempts": max_attempts})
         try:
             res = {"ok": True, "attempts": attempts, **fn(), "retry_usage": wasted, "max_attempts": max_attempts}
             wj(path, res)
@@ -790,9 +798,12 @@ def phase_toolcheck() -> None:
     os.environ["LCC_STASH_DIR"] = str(stash)
     secret = f"agent-trajectories-v1 toolcheck {hashlib.sha256(str(SEED).encode()).hexdigest()}"
     digest = put(secret)
-    log.write_text("")
     prompt = f"Call the recall tool with id {digest[:12]} and reply with exactly the text it returns, nothing else."
-    res = cached(sdir("toolcheck", "answer.json"), lambda: cli("toolcheck", SYSTEM_TOOL, prompt, (stash, log)))
+    def call():
+        log.write_text("")  # only for a fresh attempt: a cached answer keeps the log it was made with
+        return cli("toolcheck", SYSTEM_TOOL, prompt, (stash, log))
+
+    res = cached(sdir("toolcheck", "answer.json"), call)
     ok = bool(res) and secret in res["text"] and any(r.get("ok") for r in jsonl(log))
     windows = {m: (v or {}).get("contextWindow") for m, v in ((res or {}).get("model_usage") or {}).items()}
     wj(sdir("toolcheck", "result.json"), {"ok": ok, "models": (res or {}).get("models"), "context_windows": windows})

@@ -190,8 +190,8 @@ def test_generate_follows_the_rules_and_passes_the_audit():
             gold = q["options"]["ABCDE".index(q["gold"])]
             assert gold == q["gold_line"] and gold in s.unique_lines(s.results[(q["m_result"] - 3) // 2][3])
             assert all(not s.occurs(o) for o in q["options"] if o != gold)
-            lo, hi = len(gold) / 2, 2 * len(gold)
-            assert all(lo <= len(o) <= hi for o in q["options"])
+            lens = [len(o) for o in q["options"]]
+            assert max(lens) <= 2 * min(lens)  # no option is outside half-to-double of another
     sess = {"traj_id": "me", "repo": "repo", "C": p, "Cp": cp, **gen}
     assert B.audit_session(sess) == []
     again = B.generate("me", "repo", p, cp, _fake_pools("repo", [("me", p), *_repo_pool()]))
@@ -325,6 +325,6 @@ def test_lines_naming_the_call_input_are_never_options():
     assert avoid == (path,)  # "view" is under 8 characters
     lines = s.unique_lines(view, avoid=avoid)
     assert lines and not any(path in x for x in lines)
-    got = B.draw_options(random.Random(0), "x" * 40, [lambda: [f"opened {path} ok here", "a different option line"]],
+    got = B.draw_options(random.Random(0), "x" * 30, [lambda: [f"opened {path} ok here", "a different option line"]],
                          s, n=1, avoid=avoid)
     assert got == ["a different option line"]
