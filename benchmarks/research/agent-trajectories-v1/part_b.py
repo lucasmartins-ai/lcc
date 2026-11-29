@@ -59,6 +59,8 @@ INPUT_CHARS = 200
 D_MIN, D_MAX, SD_GOAL = 100, 180, 770
 PER_REPO = 2
 PILOT_REPOS, PILOT_PER_REPO = 5, 2
+PILOT_REPOS_FIRST = ("PyCQA__flake8", "facelessuser__soupsieve", "matthewwithanm__python-markdownify",
+                     "pallets__jinja", "python-trio__trio")  # Amendment 3: the first pilot's draw, kept out of D
 RECALL_MAX_CALLS = 16  # Amendment 2: up to 5 stashed targets plus line-range follow-ups (LongHealth: 8)
 CONTEXT_CAP = int(os.environ.get("TRAJ_CONTEXT_CAP", "0")) or None  # Amendment 2 sets it after the toolcheck
 
@@ -250,7 +252,10 @@ class Session:
         return out
 
     def occurs(self, s: str) -> bool:
-        return s in self.all_blob
+        memo = self.__dict__.setdefault("_occurs", {})
+        if s not in memo:
+            memo[s] = s in self.all_blob
+        return memo[s]
 
 
 def naming(inp_text: str) -> tuple[str, ...]:
@@ -265,6 +270,25 @@ def naming(inp_text: str) -> tuple[str, ...]:
 
 def names(s: str, avoid: tuple[str, ...]) -> bool:
     return any(a in s for a in avoid)
+
+
+CD_PREFIX = re.compile(r"^cd \S+ && ")
+
+
+def input_key(tool: str, inp: str, relaxed: bool = False) -> tuple[str, ...] | None:
+    """Amendment 3: which calls have "the same input". str_replace_editor: the same command and path (relaxed: the
+    same path). bash: the same command, whitespace folded and a leading `cd <dir> &&` dropped (no relaxed form).
+    Other tools: the tool itself (no relaxed form)."""
+    try:
+        d = json.loads(inp)
+    except ValueError:
+        d = None
+    if tool == "str_replace_editor" and isinstance(d, dict):
+        path = str(d.get("path"))
+        return (tool, path) if relaxed else (tool, str(d.get("command")), path)
+    if tool == "bash" and isinstance(d, dict):
+        return None if relaxed else (tool, CD_PREFIX.sub("", " ".join(str(d.get("command", "")).split())))
+    return None if relaxed else (tool,)
 
 
 def big_enough(text: str) -> bool:
@@ -352,23 +376,68 @@ def phase_eligibility() -> None:
     shutil.rmtree(tmp_stash, ignore_errors=True)
     rows = jsonl(out_path)
     print(f"tool-call rows {len(rows)}, recomputed {sum('n_sd' in r for r in rows)}, eligible "
-          f"{sum(eligible(r) for r in rows)}")
+          f"{sum(eligible_base(r) for r in rows)} before the supply phase")
 
 
-def eligible(r: dict) -> bool:
+def eligible_base(r: dict) -> bool:
+    """Amendment 2 eligibility: enough SD and IV targets, inside the context cap."""
     if r.get("n_sd", 0) < MIN_SD or r.get("n_iv", 0) < MIN_IV:
         return False
     return CONTEXT_CAP is None or r["tok_render_c"] <= CONTEXT_CAP
 
 
+def eligible(r: dict) -> bool:
+    """Amendment 3: also enough targets with same-input distractors (`n_sd_s`, `n_iv_s` from the supply phase)."""
+    return eligible_base(r) and r.get("n_sd_s", 0) >= MIN_SD and r.get("n_iv_s", 0) >= MIN_IV
+
+
+def phase_supply() -> None:
+    """Amendment 3: for every Amendment 2 eligible session, C' again and the SD / IV targets that have same-input
+    distractors. Grouped by repository so the pools load once. Resumes."""
+    os.environ.update(ENV)
+    pools = Pools()
+    out_path = PB / "supply.jsonl"
+    done = {r["traj_id"] for r in jsonl(out_path)}
+    tmp_stash = PB / "stash-supply"
+    todo = sorted((r for r in pools.rows.values() if eligible_base(r) and r["traj_id"] not in done),
+                  key=lambda r: (r["repo"], r["traj_id"]))
+    for r in todo:
+        row = read_row(r["offset"])
+        payload = T.convert(row["instance_id"], row["messages"])
+        sess = Session(payload)
+        tg = classify(sess, compact_stashed(payload, tmp_stash))
+        sup = supplied(sess, tg, pools, r["repo"], r["traj_id"])
+        append(out_path, {"traj_id": r["traj_id"], "n_sd": len(tg["SD"]), "n_iv": len(tg["IV"]),
+                          "n_sd_s": len(sup["SD"]), "n_iv_s": len(sup["IV"])})
+    shutil.rmtree(tmp_stash, ignore_errors=True)
+    rows = jsonl(out_path)
+    print(f"supply rows {len(rows)}, eligible {sum(x['n_sd_s'] >= MIN_SD and x['n_iv_s'] >= MIN_IV for x in rows)}")
+
+
+def with_supply(rows: list[dict]) -> list[dict]:
+    """Eligibility rows with the supply counts merged in; refuses an unfinished supply file."""
+    sup = {r["traj_id"]: r for r in jsonl(PB / "supply.jsonl")}
+    need = {r["traj_id"] for r in rows if eligible_base(r)}
+    if need - set(sup):
+        raise SystemExit(f"supply covers {len(need & set(sup))} of {len(need)} eligible rows; finish it first")
+    by_id = {r["traj_id"]: r for r in rows}
+    for t, x in sup.items():
+        if x["n_sd"] != by_id[t]["n_sd"]:
+            raise SystemExit(f"{t}: supply recomputed a different SD count")
+    return [r | {k: sup[r["traj_id"]][k] for k in ("n_sd_s", "n_iv_s")} if r["traj_id"] in sup else r for r in rows]
+
+
 # --- draw -------------------------------------------------------------------------------------------------------
-def draw_pilot(elig: list[dict]) -> list[str]:
+def draw_pilot(elig: list[dict], repos: list[str] | None = None) -> list[str]:
+    """Seeded pilot draw. Amendment 3 passes the five repositories of the first pilot, which stay out of D."""
     by: dict[str, list[str]] = {}
     for r in elig:
         by.setdefault(r["repo"], []).append(r["traj_id"])
     rng = random.Random(SEED)
-    repos = rng.sample(sorted(k for k, v in by.items() if len(v) >= PILOT_PER_REPO), PILOT_REPOS)
-    return [t for repo in repos for t in rng.sample(sorted(by[repo]), PILOT_PER_REPO)]
+    if repos is None:
+        repos = rng.sample(sorted(k for k, v in by.items() if len(v) >= PILOT_PER_REPO), PILOT_REPOS)
+    return [t for repo in repos for t in rng.sample(sorted(by.get(repo, [])), min(PILOT_PER_REPO,
+                                                                                    len(by.get(repo, []))))]
 
 
 def draw_d(elig: list[dict], pilot_repos: set[str]) -> tuple[list[str], dict]:
@@ -385,7 +454,7 @@ def draw_d(elig: list[dict], pilot_repos: set[str]) -> tuple[list[str], dict]:
             continue
         taken.append(t)
         per[repo] = per.get(repo, 0) + 1
-        sd += min(MAX_SD, info[t]["n_sd"])
+        sd += min(MAX_SD, info[t]["n_sd_s"])
     return taken, {"sessions": len(taken), "repositories": len(per), "sd_questions_planned": sd,
                    "power": power(sd), "walk_exhausted": len(taken) < D_MAX and sd < SD_GOAL}
 
@@ -399,11 +468,10 @@ def power(n_sd: int, sd: float = 0.35, deff: float = 2.0, margin: float = 0.05) 
 
 
 def phase_draw() -> None:
-    rows = jsonl(PB / "eligibility.jsonl")
+    rows = with_supply(jsonl(PB / "eligibility.jsonl"))
     elig = [r for r in rows if eligible(r)]
-    pilot = draw_pilot(elig)
-    info = {r["traj_id"]: r for r in rows}
-    pilot_repos = {info[t]["repo"] for t in pilot}
+    pilot = draw_pilot(elig, list(PILOT_REPOS_FIRST))
+    pilot_repos = set(PILOT_REPOS_FIRST)
     d, d_info = draw_d(elig, pilot_repos)
     by_repo: dict[str, int] = {}
     for r in elig:
@@ -415,15 +483,18 @@ def phase_draw() -> None:
         "eligible": len(elig), "eligible_repositories": len(by_repo),
         "repositories_with_2_eligible": sum(v >= 2 for v in by_repo.values()),
         "over_context_cap": sum(1 for r in rows if r.get("n_sd", 0) >= MIN_SD and r.get("n_iv", 0) >= MIN_IV
-                                and not eligible(r)),
+                                and not eligible_base(r)),
         "context_cap": CONTEXT_CAP, "pilot": pilot, "pilot_repositories": sorted(pilot_repos), "D_info": d_info,
+        "eligible_before_supply": sum(eligible_base(r) for r in rows),
         "sd_targets_per_eligible_session": _quantiles([r["n_sd"] for r in elig]),
         "iv_targets_per_eligible_session": _quantiles([r["n_iv"] for r in elig]),
+        "sd_supplied_per_eligible_session": _quantiles([r["n_sd_s"] for r in elig]),
+        "iv_supplied_per_eligible_session": _quantiles([r["n_iv_s"] for r in elig]),
     }
     with gzip.open(HERE / "eligibility-receipt.jsonl.gz", "wt", encoding="utf-8") as f:
         for r in sorted(rows, key=lambda x: x["traj_id"]):
-            f.write(json.dumps({k: r[k] for k in ("traj_id", "repo", "part_a_blobs", "n_sd", "n_iv", "same_as_part_a",
-                                                  "tok_render_c") if k in r}, sort_keys=True) + "\n")
+            f.write(json.dumps({k: r[k] for k in ("traj_id", "repo", "part_a_blobs", "n_sd", "n_iv", "n_sd_s",
+                                                  "n_iv_s", "same_as_part_a", "tok_render_c") if k in r}, sort_keys=True) + "\n")
     (HERE / "draw-part-b.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(json.dumps({k: v for k, v in summary.items() if k != "pilot"}, indent=1))
 
@@ -445,15 +516,21 @@ def pool_of(items: list[tuple[str, list[dict]]]) -> dict:
     """(traj_id, payload) pairs -> candidate lines by (traj, tool) and every call as (traj, message, tool, input
     text, output text)."""
     lines: dict[tuple[str, str], set[str]] = {}
+    keyed: dict[tuple, set[str]] = {}
     calls = []
     for t, payload in items:
         s = Session(payload)
         for i, _j, rid, text in s.results:
             m, tool, inp = s.calls.get(rid, (i, None, ""))
-            lines.setdefault((t, tool or ""), set()).update(x for x in (norm_line(ln) for ln in text.split("\n"))
-                                                            if line_ok(x))
+            ok = {x for x in (norm_line(ln) for ln in text.split("\n")) if line_ok(x)}
+            lines.setdefault((t, tool or ""), set()).update(ok)
+            if rid in s.calls:
+                for relaxed in (False, True):
+                    k = input_key(tool, inp, relaxed)
+                    if k is not None:
+                        keyed.setdefault((t, relaxed, k), set()).update(ok)
             calls.append((t, m, tool or "", inp, text))
-    return {"lines": lines, "calls": calls}
+    return {"lines": lines, "keyed": keyed, "calls": calls}
 
 
 class Pools:
@@ -486,6 +563,60 @@ class Pools:
         return sorted(out)
 
 
+    def same_input(self, repo: str, exclude_traj: str, tool: str, inp: str, relaxed: bool) -> list[str]:
+        """Sorted distinct lines of the outputs of other trajectories' calls in `repo` with the same input key
+        (Amendment 3)."""
+        k = input_key(tool, inp, relaxed)
+        if k is None:
+            return []
+        out: set[str] = set()
+        for (t, r, kk), ls in self.repo(repo).get("keyed", {}).items():
+            if t != exclude_traj and r == relaxed and kk == k:
+                out |= ls
+        return sorted(out)
+
+
+def same_input_tiers(pools: Pools, repo: str, traj_id: str, tool: str, inp: str) -> list:
+    """Amendment 3: distractors come only from outputs of the same input in other trajectories of the repository:
+    exact key first, then the relaxed key. No other tier."""
+    exact = functools.lru_cache(None)(lambda: pools.same_input(repo, traj_id, tool, inp, False))
+    relaxed = functools.lru_cache(None)(lambda: pools.same_input(repo, traj_id, tool, inp, True))
+    return [exact, relaxed]
+
+
+def has_supply(sess: Session, gold: str, tiers, avoid: tuple[str, ...], n: int = 4) -> bool:
+    """True when draw_options can find n distractors for `gold` in `tiers`."""
+    lo, hi = len(gold) / math.sqrt(2), len(gold) * math.sqrt(2)
+    seen: set[str] = set()
+    for tier in tiers:
+        for s in tier():
+            if s in seen or not (lo <= len(s) <= hi) or s == gold or names(s, avoid):
+                continue
+            seen.add(s)
+            if not sess.occurs(s):
+                n -= 1
+                if n == 0:
+                    return True
+    return False
+
+
+def supplied(sess: Session, tg: dict, pools: Pools, repo: str, traj_id: str) -> dict:
+    """Amendment 3: per kind, the targets with at least one gold candidate that has 4 same-input distractors, as
+    {(i, j): (golds, tiers, avoid)}."""
+    results = {(i, j): (rid, text) for i, j, rid, text in sess.results}
+    out: dict[str, dict] = {"SD": {}, "IV": {}}
+    for kind in ("SD", "IV"):
+        for i, j in tg[kind]:
+            rid, text = results[(i, j)]
+            _m, tool, inp = sess.calls[rid]
+            avoid = naming(inp)
+            tiers = same_input_tiers(pools, repo, traj_id, tool, inp)
+            golds = [g for g in sess.unique_lines(text, avoid=avoid) if has_supply(sess, g, tiers, avoid)]
+            if golds:
+                out[kind][(i, j)] = (golds, tiers, avoid)
+    return out
+
+
 def draw_options(rng: random.Random, ref: str, tiers, sess: Session, n: int = 4,
                  avoid: tuple[str, ...] = ()) -> list[str] | None:
     """n lines from the first tiers that have them: absent from C, distinct, containing none of `avoid`, and with a
@@ -508,28 +639,19 @@ def generate(traj_id: str, repo: str, payload: list[dict], compacted: list[dict]
     """A session's questions (PROTOCOL.md Questions; seeds and order of draws pinned by Amendment 2)."""
     sess = Session(payload)
     tg = classify(sess, compacted)
+    sup = supplied(sess, tg, pools, repo, traj_id)
     rng = random.Random(f"{traj_id}:targets")
-    picks = [("SD", k) for k in sorted(rng.sample(tg["SD"], min(MAX_SD, len(tg["SD"]))))]
-    picks += [("IV", k) for k in sorted(rng.sample(tg["IV"], min(MAX_IV, len(tg["IV"]))))]
+    picks = [("SD", k) for k in sorted(rng.sample(sorted(sup["SD"]), min(MAX_SD, len(sup["SD"]))))]
+    picks += [("IV", k) for k in sorted(rng.sample(sorted(sup["IV"]), min(MAX_IV, len(sup["IV"]))))]
     results = {(i, j): (rid, text) for i, j, rid, text in sess.results}
-    other_repos = [r for r in sorted(pools.by_repo) if r != repo]
     questions, problems = [], []
-
-    def other_tiers(tool):
-        order = other_repos[:]
-        random.Random(f"{traj_id}:fallback").shuffle(order)
-        return [lambda: [x for r in order for x in pools.candidates(r, traj_id, tool)]]
 
     for kind, (i, j) in picks:
         rid, text = results[(i, j)]
         m, tool, inp = sess.calls[rid]
-        avoid = naming(inp)
-        gold = rng.choice(sess.unique_lines(text, avoid=avoid))
-        tiers = [lambda tool=tool: pools.candidates(repo, traj_id, tool),
-                 lambda: pools.candidates(repo, traj_id, None)]
+        golds, tiers, avoid = sup[kind][(i, j)]
+        gold = rng.choice(golds)
         dis = draw_options(rng, gold, tiers, sess, avoid=avoid)
-        if dis is None:
-            dis = draw_options(rng, gold, tiers + other_tiers(tool) + other_tiers(None), sess, avoid=avoid)
         if dis is None:
             problems.append({"kind": kind, "m": i, "why": "distractors"})
             continue
@@ -572,7 +694,7 @@ def generate(traj_id: str, repo: str, payload: list[dict], compacted: list[dict]
     for n, q in enumerate(questions, 1):
         q["qno"] = n
     return {"traj_id": traj_id, "repo": repo, "questions": questions, "problems": problems,
-            "targets": {k: len(v) for k, v in tg.items()}}
+            "targets": {k: len(v) for k, v in tg.items()} | {f"{k}_supplied": len(v) for k, v in sup.items()}}
 
 
 def question_text(q: dict, letters: str) -> str:
@@ -1026,7 +1148,7 @@ def phase_score(which: str) -> None:
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("phase", choices=("eligibility", "draw", "build", "audit", "receipt", "toolcheck", "run", "score"))
+    ap.add_argument("phase", choices=("eligibility", "supply", "draw", "build", "audit", "receipt", "toolcheck", "run", "score"))
     ap.add_argument("--set", dest="which", choices=("pilot", "D"), default="pilot")
     ap.add_argument("--arm", choices=ARM_ORDER, action="append")
     a = ap.parse_args(argv)
@@ -1034,6 +1156,8 @@ def main(argv=None) -> None:
     with driver_lock():
         if a.phase == "eligibility":
             phase_eligibility()
+        elif a.phase == "supply":
+            phase_supply()
         elif a.phase == "draw":
             phase_draw()
         elif a.phase == "build":

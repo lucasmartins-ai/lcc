@@ -117,7 +117,7 @@ def test_lossless_pointer_is_neither_sd_nor_iv():
 
 # --- draws ------------------------------------------------------------------------------------------------------
 def _elig(n_repos: int, per: int, n_sd: int = 5) -> list[dict]:
-    return [{"traj_id": f"r{r:02d}__t{k}", "repo": f"r{r:02d}", "n_sd": n_sd, "n_iv": 5}
+    return [{"traj_id": f"r{r:02d}__t{k}", "repo": f"r{r:02d}", "n_sd": n_sd, "n_iv": 5, "n_sd_s": n_sd, "n_iv_s": 5}
             for r in range(n_repos) for k in range(per)]
 
 
@@ -127,6 +127,14 @@ def test_pilot_draw_is_seeded_and_two_per_repo():
     assert a == b and len(a) == 10
     repos = [t.split("__")[0] for t in a]
     assert len(set(repos)) == 5 and all(repos.count(r) == 2 for r in set(repos)) and "solo" not in repos
+    fixed = B.draw_pilot(rows, ["r03", "solo", "gone"])  # Amendment 3: the first pilot's repositories, by name
+    assert [t.split("__")[0] for t in fixed] == ["r03", "r03", "solo"] and fixed == B.draw_pilot(rows, ["r03", "solo", "gone"])
+
+
+def test_eligible_needs_same_input_supply():
+    r = {"n_sd": 5, "n_iv": 5, "tok_render_c": 1}
+    assert B.eligible_base(r) and not B.eligible(r)
+    assert B.eligible(r | {"n_sd_s": 3, "n_iv_s": 3}) and not B.eligible(r | {"n_sd_s": 2, "n_iv_s": 9})
 
 
 def test_d_draw_excludes_pilot_caps_repos_and_applies_size_rule(monkeypatch):
@@ -152,10 +160,12 @@ def test_power_matches_protocol():
 
 # --- generator --------------------------------------------------------------------------------------------------
 def _repo_pool():
+    """Four other trajectories: each runs the session's commands (same input, other output) and three of its own."""
     others = []
     for k in range(4):
-        others.append((f"other{k}", _payload([("bash", _out(f"o{k}x{j}"), {"command": f"o{k}-{j}"})
-                                              for j in range(3)])))
+        same = [("bash", _out(f"o{k}x{j}"), {"command": f"cd /testbed && cmd   {j}"}) for j in range(8)]
+        own = [("bash", _out(f"o{k}u{j}"), {"command": f"o{k}-{j}"}) for j in range(3)]
+        others.append((f"other{k}", _payload(same + own)))
     return others
 
 
@@ -190,6 +200,8 @@ def test_generate_follows_the_rules_and_passes_the_audit():
             gold = q["options"]["ABCDE".index(q["gold"])]
             assert gold == q["gold_line"] and gold in s.unique_lines(s.results[(q["m_result"] - 3) // 2][3])
             assert all(not s.occurs(o) for o in q["options"] if o != gold)
+            j = int(json.loads(q["input"])["command"].split()[-1])
+            assert all(o.startswith(f"o") and f"x{j} line" in o for o in q["options"] if o != gold)  # same input
             lens = [len(o) for o in q["options"]]
             assert max(lens) <= 2 * min(lens)  # no option is outside half-to-double of another
     sess = {"traj_id": "me", "repo": "repo", "C": p, "Cp": cp, **gen}
@@ -213,17 +225,26 @@ def test_audit_catches_a_visible_sd_gold_and_a_present_distractor():
     assert B.audit_session({"traj_id": "me", "C": p, "Cp": cp, **bad}) == [f"me Q{iv['qno']} IV: option present in C"]
 
 
-def test_distractors_fall_back_to_other_tools_then_other_repos():
+def test_input_key():
+    ed = lambda d: json.dumps(d)  # noqa: E731
+    assert B.input_key("str_replace_editor", ed({"command": "view", "path": "/a", "view_range": [1, 9]})) == \
+        ("str_replace_editor", "view", "/a")
+    assert B.input_key("str_replace_editor", ed({"command": "view", "path": "/a"}), True) == ("str_replace_editor", "/a")
+    assert B.input_key("bash", ed({"command": "cd /testbed &&  python  x.py"})) == ("bash", "python x.py")
+    assert B.input_key("bash", ed({"command": "python x.py"}), True) is None
+    assert B.input_key("submit", "{}") == ("submit",) and B.input_key("submit", "{}", True) is None
+
+
+def test_targets_without_same_input_supply_are_not_asked():
     p, cp = _session()
-    other = [("o", _payload([("str_replace_editor", _out("edit"), {"path": "/a"})]))]
+    other = [("o", _payload([("bash", _out(f"o{j}"), {"command": f"cmd {j}"}) for j in (0, 4)]
+                            + [("str_replace_editor", _out("edit"), {"command": "view", "path": "/a"})]))]
     pools = _fake_pools("repo", [("me", p), *other])
-    pools.by_repo["far"] = ["f"]
-    pools._cache["far"] = B.pool_of([("f", _payload([("bash", _out("far"), {"command": "x"})]))])
-    rng = random.Random(1)
-    tiers = [lambda: pools.candidates("repo", "me", "bash"), lambda: pools.candidates("repo", "me", None),
-             lambda: pools.candidates("far", "me", "bash")]
-    got = B.draw_options(rng, "s0 line 001: value_s0_1 = compute(1)", tiers, B.Session(p))
-    assert got and all(x.startswith("edit") for x in got)  # same tool has none, the same repo's other tool has
+    sess = B.Session(p)
+    sup = B.supplied(sess, B.classify(sess, cp), pools, "repo", "me")
+    assert sorted(sup["SD"]) == [(3, 0)] and sorted(sup["IV"]) == [(11, 0)]  # only cmd 0 and cmd 4 have supply
+    gen = B.generate("me", "repo", p, cp, pools)
+    assert sorted(q["m_result"] for q in gen["questions"] if q["type"] != "U") == [3, 11]
 
 
 def test_question_text_format():
