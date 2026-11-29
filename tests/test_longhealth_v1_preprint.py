@@ -621,6 +621,10 @@ def _hits(pattern: str) -> list[tuple[str, ...]]:
 
 def test_v2_prose_in_context():
     """Each Study 2 number in the prose is tied to its own field."""
+    gated = "“`stashed_t` beat `MedCPT rag_t` on A by `+3.61 pp` on Claude and `+5.57 pp` on GPT”"
+    v2_results = (V2_DIR / "RESULTS.md").read_text(encoding="utf-8")
+    assert gated.strip("“”") in v2_results  # the wording gateClaim passed on 2026-11-28
+    assert re.sub(r"\s+", " ", DOC).count(gated) == 2  # evidence labels and Results
     prim, c = V2["primaries"], V2["secondaries"]["contrasts"]
     h4, h5, h6 = (
         prim[k]

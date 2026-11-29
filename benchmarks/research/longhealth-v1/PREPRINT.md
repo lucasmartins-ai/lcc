@@ -33,7 +33,8 @@ abstract: |
   +3.47 to +7.64), a secondary analysis. A same-day rerun of the v1 comparison also passed (H5): −0.14 points (95% CI
   −1.81 to +1.39). The second comparator was a clinical summary that shared one token budget with a stash whose recalls
   were capped (H6). On exact values the capped stash was ahead by 1.06 points (95% CI −4.71 to +8.57), which is
-  inconclusive. H5, H6 and this paper's wording of H4 carry the label INFERIDO. Two related studies outside
+  inconclusive. H4 passed the evidence check in the wording of the v2 results file; H5, H6 and the
+  commentary on H4 carry the label INFERIDO. Two related studies outside
   LongHealth gave negative results, which I also report.
 ---
 
@@ -299,11 +300,11 @@ part of lcc). PASS lets a claim stand as measured. BLOCK means the claim carries
 "inferred"). On 2026-11-07 the check passed the H1 result in the short form quoted in the abstract and blocked a longer
 wording of the same numbers. It blocked the H2, verifier and token findings, so this paper labels them INFERIDO: one
 run, one answerer model, no independent replication. On 2026-11-15 it blocked the S6 contrast too. On 2026-11-28 it
-passed the Study 2 H4 result on answerable questions, for both answerers, in the wording of the v2 results file
-(claimSupported 0.89), and blocked H5, H6 and the Study 2 token findings, which carry the label INFERIDO below. On
-2026-11-29 I ran it on this paper's own wording of H4 and of the two negative results, and it blocked all three. The H4
-numbers are the ones the earlier check passed, but my wording did not pass, so H4 carries the label INFERIDO here
-as well, like the two negative results.
+passed the Study 2 H4 result in the wording of the v2 results file, “`stashed_t` beat `MedCPT rag_t` on A by `+3.61 pp` on Claude and `+5.57 pp` on GPT” (claimSupported 0.89), so that
+sentence stands as measured and I quote it where H4 is reported. It blocked H5, H6 and the Study 2 token findings,
+which carry the label INFERIDO below. On 2026-11-29 it blocked my longer wordings of H4 and of the two negative
+results, so the commentary around H4 (the superiority reading and why retrieval lost) and both negative results carry
+the label INFERIDO.
 
 # Results
 
@@ -602,9 +603,10 @@ Table: Study 2 primary contrasts in percentage points, paired cluster bootstrap 
 | H5 | `stashed_t − full_t` | A | −0.14 | −1.81 to +1.39 | −2.08 to +1.67 | lower bound > −5 | **PASS** |
 | H6 | `stashed_tN − summary_m32` | E | +1.06 | −4.71 to +8.57 | −5.56 to +10.32 | lower bound > 0 | **Inconclusive** |
 
-**H4 passed** (INFERIDO in this wording). The stashed arm also scored higher than retrieval, with a CI clear of
-zero that stays clear under the Bonferroni adjustment; superiority was not the pre-registered criterion. It held in both conditions (S7: +3.33 points with the target
-stashed, +3.89 with it in view) and under the substring rule (+3.75). The retrieved contexts were smaller, a median
+**H4 passed**, in the wording the check passed: “`stashed_t` beat `MedCPT rag_t` on A by `+3.61 pp` on Claude and `+5.57 pp` on GPT”. The rest of this paragraph is INFERIDO.
+The stashed arm also scored higher than retrieval, with a CI clear of zero that stays clear under the Bonferroni
+adjustment; superiority was not the pre-registered criterion. It held in both conditions (S7: +3.33 points with the
+target stashed, +3.89 with it in view) and under the substring rule (+3.75). The retrieved contexts were smaller, a median
 0.33 of `C` against 0.61 for `stashed_t` with its recalls added back.
 
 **H5 passed** (INFERIDO). In the rerun, `stashed_t` and `full_t` differed from each other by one correct answer (641

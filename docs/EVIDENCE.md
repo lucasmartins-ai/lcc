@@ -83,7 +83,7 @@ Write-up: [`PREPRINT.md`](../benchmarks/research/longhealth-v1/PREPRINT.md); dat
 | --- | ---: | ---: | --- |
 | v1 H1: `stashed` + `recall` vs full context, all answerable | +0.1 | −1.9 to +2.1 | **pass** |
 | v1 H2: vs a clinical summary, exact values | +1.4 | −1.2 to +4.1 | fail |
-| v2 H4: vs MedCPT retrieval, all answerable | **+3.61** | +1.39 to +6.11 | **pass** (wording INFERIDO) |
+| v2 H4: vs MedCPT retrieval, all answerable | **+3.61** | +1.39 to +6.11 | **pass** |
 | v2 H5: vs full context, rerun | −0.14 | −1.81 to +1.39 | pass (INFERIDO) |
 | v2 H6: capped stash vs a summary at the same budget, exact values | +1.06 | −4.71 to +8.57 | inconclusive (INFERIDO) |
 
@@ -91,7 +91,8 @@ Write-up: [`PREPRINT.md`](../benchmarks/research/longhealth-v1/PREPRINT.md); dat
   the answerer: +5.57 (+3.47 to +7.64). The retriever covered the answer span for 94.31% of
   questions.
 - In v2, the summarizer was Claude Sonnet 5.5, not Opus 5.5: the provider's safety classifier
-  stopped Opus on 5 of 12 pilot summaries of fictional records, and the switch was a dated amendment before the freeze.
+  stopped Opus on 5 of 12 pilot summaries of fictional records, and the switch was a dated
+  amendment before the freeze.
 - Without the budget cap (secondary, INFERIDO), the stash beat the summary at b = 0.32 by +4.31
   on all answerable questions and used 4.84 M tokens against 7.81 M. Retrieval used the fewest
   tokens (2.23 M) and lost accuracy.
