@@ -49,3 +49,12 @@ Breakdown of the `str_replace_editor` items, with no further calls: views that c
 output of the same input; the distractors, being absent from C, come from other parts of the file or from another
 trajectory's variant of it. A model that knows the public repository can place the gold inside the shown range, or
 tell the original line from an injected bug.
+
+A mechanical check with no calls: for each option, count the other trajectories of the repository whose outputs
+contain it, and pick the most widespread option. That rule scores 0.569 on the same 66 items (the `none` model:
+0.515), and the gold is strictly the most widespread option in 35 of 66. The gold is a line of C that other
+trajectories also printed; a distractor is absent from C by construction, so it tends to be rarer (another region of
+the file, or another trajectory's injected change). That asymmetry is a measured cue. The `view_range` split above
+(0.57 against 0.40, on 40 and 15 items) is a weaker hint, not an established cause.
+
+Per-item 0/1 scores of this run: `results-pilot-2.json`.
