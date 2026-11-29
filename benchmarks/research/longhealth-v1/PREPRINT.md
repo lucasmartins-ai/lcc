@@ -1,8 +1,8 @@
 ---
-title: "Verbatim compaction with recall for agents that read long clinical records: a pre-registered study on LongHealth"
+title: "Verbatim compaction with recall for agents that read long clinical records: two pre-registered studies on LongHealth"
 author: "Lucas Martins, LookADev (veterinary medicine graduate)"
-date: "Draft of 15 November 2026"
-keywords: [context compaction, LLM agents, clinical question answering, pre-registration, LongHealth]
+date: "Draft of 29 November 2026"
+keywords: [context compaction, LLM agents, clinical question answering, retrieval-augmented generation, pre-registration, LongHealth]
 abstract: |
   Coding agents compact their context when a session outgrows the window, and the usual method has a model summarize
   the session. A summary can lose the exact values a later step needs. lcc (Local Context Compiler), an open-source
@@ -25,11 +25,22 @@ abstract: |
   answerer model and carry the label INFERIDO (inferred). A secondary analysis added after scoring, S6, repeated the
   full and stashed arms with `gpt-6.1-sol` from another vendor: the stashed arm scored −0.4 points against the full
   context on answerable questions (95% CI −1.9 to +1.0), with no pass criterion and the label INFERIDO.
+
+  A second pre-registered study (v2) reused the same 54 sessions and added two comparators. The first was retrieval
+  over each session's records with MedCPT, a biomedical dense retriever chosen on the pilot pool. Against it the
+  stashed arm with recall scored 3.61 points higher on answerable questions (95% CI +1.39 to +6.11), so the
+  non-inferiority hypothesis H4 passed; with `gpt-6.1-sol` as the answerer the same contrast was +5.57 points (95% CI
+  +3.47 to +7.64), a secondary analysis. A same-day rerun of the v1 comparison also passed (H5): −0.14 points (95% CI
+  −1.81 to +1.39). The second comparator was a summary held to the same token budget as a stash whose recalls were
+  capped (H6). On exact values the capped stash was ahead by 1.06 points (95% CI −4.71 to +8.57), which is
+  inconclusive. H5 and H6 carry the label INFERIDO. Two related studies outside LongHealth came out negative, and I
+  report them too.
 ---
 
 <!-- Build: pandoc PREPRINT.md -o preprint.pdf --pdf-engine=xelatex --number-sections -V geometry:margin=2.5cm
      Numbers: pytest tests/test_longhealth_v1_preprint.py checks every figure here against results.json,
-     results-s6.json and the study's reports. -->
+     results-s6.json, ../longhealth-v2/results.json and its receipts, ../intake-distill-v1/stats.json,
+     ../encoder-ceiling-2026-11-05/results.json and the studies' reports. -->
 
 # Introduction
 
@@ -61,6 +72,17 @@ to prevent. I report all three as the frozen harness scored them, together with 
 deviations. The fifth amendment adds S6, a second answerer from another vendor for the H1 comparison, reported with
 CIs only.
 
+The v1 results left three gaps that a reviewer would raise: no retrieval baseline, a summary comparison without a
+shared budget, and a single run. A second study, v2, pre-registered after v1 was scored, asks three more questions on
+the same sessions, numbered on from v1's:
+
+- **H4.** Is the stashed context with `recall` at least as good as retrieval over the same records?
+- **H5.** Does H1 hold on a rerun?
+- **H6.** On exact values, does a stash whose recalls must fit a token budget beat a summary held to the same budget?
+
+H4 and H5 passed, and H6 was inconclusive (Study 2, below). Last, I report two negative results from related studies
+that tested whether lcc should use a learned encoder or a structured prompt brief.
+
 The study says nothing about real patients, real clinical work or a model's clinical judgement. The patients are
 fictional, and the benchmark's authors state that it must not be used for clinical decisions.
 
@@ -75,6 +97,11 @@ Prompt-compression methods such as LLMLingua [2] and LongLLMLingua [3] drop toke
 as uninformative. The output is shorter text, and the dropped tokens are gone. MemGPT [4] lets the model move content
 between its context and external storage. lcc's stash sits closer to the second design, with two differences: fixed
 rules decide what leaves the context, and `recall` returns the removed bytes exactly, checked by hash.
+
+Retrieval-augmented generation [7] answers from passages that a retriever picks for the query. It is the obvious
+alternative to keeping a session's reads: drop them all and fetch what the questions need. Study 2 tests it with
+MedCPT [8], a dense retriever trained on PubMed search logs, chosen on the pilot pool over a general-domain dense
+retriever and BM25.
 
 # Method
 
@@ -271,7 +298,12 @@ Before I publish a measured claim, I run it through `gateClaim`, an automated ev
 part of lcc). PASS lets a claim stand as measured. BLOCK means the claim carries the label INFERIDO (Portuguese for
 "inferred"). On 2026-11-07 the check passed the H1 result in the short form quoted in the abstract and blocked a longer
 wording of the same numbers. It blocked the H2, verifier and token findings, so this paper labels them INFERIDO: one
-run, one answerer model, no independent replication. On 2026-11-15 it blocked the S6 contrast too.
+run, one answerer model, no independent replication. On 2026-11-15 it blocked the S6 contrast too. On 2026-11-28 it
+passed the Study 2 H4 result on answerable questions, for both answerers, in the wording of the v2 results file
+(claimSupported 0.89), and blocked H5, H6 and the Study 2 token findings, which carry the label INFERIDO below. On
+2026-11-29 I ran it on this paper's own wording of H4 and of the two negative results, and it blocked all three. The
+H4 numbers are the ones the earlier check passed, in my wording, and the two negative results carry the label
+INFERIDO.
 
 # Results
 
@@ -492,6 +524,144 @@ more, to keep room for my other work. After `full_t` finished I waived that rule
 pause at 96%, set at run time without editing the pinned driver. 11 of its calls started at 80% or more, and the
 driver paused once at 97% until the window reset. The rule decides only when a call starts, not what it sends.
 
+# Study 2: retrieval and a shared budget (LongHealth v2)
+
+## Design
+
+The v2 protocol (`longhealth-v2/PROTOCOL.md`) was drafted on 2026-11-07, after v1 was scored, and approved on
+2026-11-27. It is a separate study. v1's verdicts stand as scored, and v2 continues v1's numbering (H4–H6, S7–S13) so
+the two never share a label. It reuses v1's 54 sessions, compactions, stashes and location receipt read-only, at the
+same lcc pin `17d9595` with `head` pointers, so it is new comparisons on known data, not fresh data. The 18 targets
+and their questions are v1's.
+
+v2 has two amendments of its own, both before any set D call; I write them as v2 Amendment 1 and 2 to keep them apart
+from v1's. In the pilot, Claude Opus 5.5 as the summarizer hit a false-positive safeguard stop on 5 of 12 partial
+summaries. v2 Amendment 1 (2026-11-28) switched the summarizer to Claude Sonnet 5.5 at high effort and changed
+nothing else, and the pilot was rerun with it. v2 Amendment 2 froze the driver, the budget wrapper, the prompts, the
+retriever and its revisions, and the CLI versions by hash (commit `7f84d2c`). The answerer stayed Claude Sonnet 5.5
+at medium effort, with v1's harness, isolation and answer format.
+
+Three arms are new:
+
+- `rag_t`: the session's record reads are gone, and in their place come excerpts retrieved for the 20 questions. Every
+  record read in the session is split into windows of 200 words with a stride of 150. Each question, with the
+  patient's name, birth date and options, queries the index; the top 5 windows per question are pooled, with
+  duplicates removed. Each excerpt carries the same opening line that a `head` pointer shows, so retrieval gets the
+  same cue about whom a record concerns. Unlike the stash, retrieval sees the questions before it picks.
+- `summary_m32` and `summary_m11`: the reads lcc stashed are replaced by a clinical summary of budget N, with
+  N = ceil(b × T), where T is the stashed reads' size and b is 0.32 (primary) or 0.11 (secondary). b = 0.32 is the
+  share of stashed tokens that v1's recall brought back in `ans_early` sessions, rounded up in the summary's favour.
+  A summary over N gets one re-ask and is then cut at a line break.
+- `stashed_tN`: `stashed_t` with one more cap. The pointers it keeps count against the same N, and its recalls may
+  return at most what is left of N.
+
+The retriever was chosen before set D on the pilot pool's answerable questions, by span coverage: whether a
+retrieved window overlaps the place where LongHealth locates the answer. MedCPT covered 79 of 80 pilot questions,
+`bge-base-en-v1.5` and BM25 78 each. Two gates are new: V7, `rag_t` span coverage of at least 0.80 on D, and V8, at
+most 10% of `summary_m32` summaries cut. Each hypothesis is gated only on the arms it uses.
+
+- **H4** (primary): `stashed_t` is not worse than `rag_t` on A. It passes if the lower bound of the 95% CI of the
+  difference lies above −5 points.
+- **H5** (primary): the H1 test, rerun the same day as the new arms.
+- **H6** (primary): on E, `stashed_tN` beats `summary_m32`. It passes if the lower bound lies above 0.
+
+Statistics follow v1, with seed `20261108`. S12 repeats the three primaries with Bonferroni-adjusted 98.33% CIs. GPT
+(`gpt-6.1-sol`, through `codex-cli 0.172.0`) answered `none` and, in a second tier, `rag_t`; S11 compares its `rag_t`
+with the S6 `stashed_t` run.
+
+## Run and gates
+
+All 54 sessions ran in every primary arm, and no session dropped from any hypothesis. The Claude route used 516 of
+its 526-call cap and the GPT route 79 of 90. Every gate passed. `full_t` reached 642/720 = 0.892 on A (V1). Parse
+rates were at least 0.98 in every arm (V5). On D, MedCPT's windows covered the answer span for 94.31% of answerable
+questions and the answer's file for 99.44% (V7). No `summary_m32` summary needed a re-ask or a cut (V8), and all 54
+stayed within N. GPT's `none` reached 236/360 = 0.656 with no records; Claude's, from v1, was 0.597.
+
+`summary_m32` had one safeguard refusal (`patient_19__ans_early`), scored wrong on all 20 questions as the protocol
+requires. `stashed_tN` had one session whose answer did not parse (`patient_06__unans`). The secondary arm
+`summary_m11` lost one session to repeated infrastructure failures, so its rows cover 53 sessions.
+
+## Accuracy
+
+Table: Study 2 accuracy by arm with Claude Sonnet 5.5 over the 54 sessions (`summary_m11` 53). Columns as in v1.
+
+| Arm | A | E | U | UA |
+|---------------|-----------------|-----------------|---------|-------|
+| `full_t` | 642/720 = 0.892 | 252/282 = 0.894 | 360/360 | 0/360 |
+| `stashed_t` | 641/720 = 0.890 | 249/282 = 0.883 | 360/360 | 0/360 |
+| `stashed_tN` | 626/720 = 0.869 | 242/282 = 0.858 | 340/360 | 0/360 |
+| `rag_t` | 615/720 = 0.854 | 238/282 = 0.844 | 360/360 | 0/360 |
+| `summary_m32` | 610/720 = 0.847 | 239/282 = 0.848 | 360/360 | 0/360 |
+| `summary_m11` | 587/700 = 0.839 | 233/273 = 0.853 | 360/360 | 0/360 |
+
+Table: Study 2 primary contrasts in percentage points, paired cluster bootstrap over the 18 targets.
+
+| Hypothesis | Contrast | Metric | Difference | 95% CI | 98.33% CI | Criterion | Result |
+|------------|-------------------------------|--------|------------|----------------|----------------|------------------|-------------------|
+| H4 | `stashed_t − rag_t` | A | +3.61 | +1.39 to +6.11 | +0.97 to +6.67 | lower bound > −5 | **PASS** |
+| H5 | `stashed_t − full_t` | A | −0.14 | −1.81 to +1.39 | −2.08 to +1.67 | lower bound > −5 | **PASS** |
+| H6 | `stashed_tN − summary_m32` | E | +1.06 | −4.71 to +8.57 | −5.56 to +10.32 | lower bound > 0 | **Inconclusive** |
+
+**H4 passed.** The stashed arm did not just stay within the margin; it scored higher than retrieval, with a CI clear of
+zero that stays clear under the Bonferroni adjustment. It held in both conditions (S7: +3.33 points with the target
+stashed, +3.89 with it in view) and under the substring rule (+3.75). The retrieved contexts were smaller, a median
+0.33 of `C` against 0.61 for `stashed_t` with its recalls added back.
+
+**H5 passed** (INFERIDO). The rerun's `stashed_t` and `full_t` differed by one question. Item by item, the rerun
+agreed with v1 on 1,045 of 1,060 shared items (98.58%) for `stashed_t` and on 98.02% for `full_t` (S8).
+
+**H6 was inconclusive** (INFERIDO). The budget bound the stash, not the summary: 16 of the 18 `ans_early` sessions
+of `stashed_tN` hit the budget, and R1 fell from 0.967 in `stashed_t` to 0.917. The
+cap cost the stash −2.48 points on E against uncapped `stashed_t` (S9, −6.42 to +1.66). The summary's one refusal
+accounts for the largest per-patient swing (appendix).
+
+## Uncapped stash against the summaries and second answerer (secondary, INFERIDO except S11 on A)
+
+Without the budget cap, the stashed arm beat both summaries on A while using fewer tokens. These contrasts are
+secondaries with no pass criterion, and they are not budget-matched, because `stashed_t` has no total cap.
+
+Table: Study 2 secondary contrasts in percentage points, 95% CI in parentheses. No pass claims.
+
+| Contrast | Difference (95% CI) |
+|-------------------------------------------------------------|--------------------------------|
+| S9: `stashed_t − summary_m32`, A | +4.31 (+0.83 to +9.44) |
+| S9: `stashed_t − summary_m32`, E | +3.55 (−0.72 to +10.13) |
+| S9: `stashed_t − summary_m11`, A | +5.29 (+2.43 to +8.18) |
+| S9: `stashed_t − summary_m11`, E | +2.93 (+0.32 to +6.03) |
+| S11, GPT: `stashed_t − rag_t`, A | +5.57 (+3.47 to +7.64) |
+| S11, GPT: `stashed_t − rag_t`, E | +3.96 (+0.70 to +7.27) |
+| S11, GPT: `full_t − rag_t`, A | +6.00 (+4.00 to +8.06) |
+
+Table: Study 2 GPT accuracy over the 53 sessions S6 kept. `stashed_t` and `full_t` are the S6 runs; `rag_t` ran in
+v2.
+
+| Arm | A | E |
+|---------------|-----------------|-----------------|
+| `full_t` | 611/700 = 0.873 | 239/278 = 0.860 |
+| `stashed_t` | 608/700 = 0.869 | 237/278 = 0.853 |
+| `rag_t` | 569/700 = 0.813 | 226/278 = 0.813 |
+
+S11 compares runs made on different dates with different CLI versions (`codex-cli 0.166.0` for S6, `0.172.0` for
+`rag_t`), so it is weaker evidence than H4. `gateClaim` passed its result on A; its result on E is INFERIDO.
+
+## Token use (INFERIDO)
+
+Table: Study 2 cumulative Claude token use on set D: input plus output tokens over every call each arm needs,
+summarizer calls and re-asks included.
+
+| Arm | Tokens | Ratio to `full_t` |
+|---------------|-----------|-------------------|
+| `rag_t` | 2,225,586 | 0.37 |
+| `stashed_t` | 4,838,995 | 0.81 |
+| `stashed_tN` | 5,013,356 | 0.84 |
+| `full_t` | 5,941,802 | 1.00 |
+| `summary_m11` | 7,764,085 | 1.31 |
+| `summary_m32` | 7,814,704 | 1.32 |
+
+`stashed_t` used 38% fewer tokens than `summary_m32`. A summary arm pays for a summarizer call on every session,
+including `ans_late` and `unans`, where `stashed_t` made no recall. Retrieval used the fewest tokens and lost accuracy
+to the stash with both answerers.
+
 # Discussion
 
 On this benchmark, with this answerer, stashing old record reads and giving the agent `recall` matched the full
@@ -519,12 +689,54 @@ LongHealth's options break that assumption, and 47 of the 49 lines the loop forc
 every arm, so the run cannot say whether any version of the check would prevent unsupported answers. Testing that
 needs questions on which models do answer about absent patients.
 
+Study 2 answered the obvious objection to H1, that retrieval would do as well for less. It did use fewer tokens, but
+a domain-tuned retriever that saw the questions, and that covered the answer span for most of them, still scored
+below the stash with both answerers. A plausible reading, which the study did not test, is that 200-word windows cut
+records apart, while `recall` returns a whole record. The rerun matched v1 closely, item by item, which makes run-to-run
+noise an unlikely source of the H1 result.
+
+H6 did not settle the question v1 left open. At b = 0.32 the cap, not the summary, was what bound: the cap cost the stash 2.48 points on E, most of the 3.55-point lead that
+the uncapped stash held over the same summary, so the two ended level within a wide CI. Without the cap,
+the stash scored higher on A than both budgeted summaries and used about 38% fewer tokens than either, because a
+summary is paid for on every session while recall is paid for only where the answer was removed (secondary,
+INFERIDO). A fair reading is that a budget this tight hurts on-demand recall more than it hurts a summary written up
+front, and that without such a budget the stash costs less.
+
+# Negative results from two related studies
+
+Both studies below ran on my own sessions, which stay private, and both were pre-registered with a decision rule that
+said what a failure would stop. Both failed, and both stopped the work they tested.
+
+**A learned encoder for what to stash** (`encoder-ceiling-2026-11-05`, 2026-11-26, INFERIDO). lcc ranks which blocks to keep with
+`specialist_v3`, a small model over hand-built features. The question was whether a frozen text encoder
+(`granite-embedding-97m-multilingual-r2`) under a two-layer session Transformer would rank better. On a held-out set of
+1,162 items from 97 session groups, the encoder's vectors added +0.0023 recall AUC (95% CI −0.0018 to +0.0071) over
+the same model without them. Both Transformer arms lost to `specialist_v3` on all-kept AUC, the share of items whose used blocks all
+survive, averaged over drop budgets up to 60%: −0.0257 (−0.0394 to −0.0119) with the encoder, −0.0237 (−0.0346 to −0.0138) without it, both with lower
+bounds past the pre-registered non-inferiority margin. All three hypotheses returned "no gain shown". By the pre-registered rule, the frozen-encoder path closed and
+the second step, a distilled encoder, never ran. The labels of which blocks an agent used next come from a rule, so
+the result carries INFERIDO. It rules out this encoder and this session model, not every learned ranker.
+
+**A structured brief for long prompts** (`intake-distill-v1`, 2026-11-26, INFERIDO). A linear model trained on another model's
+sentence labels split long dictated requests into a verbatim XML brief with sections for the request, delivery,
+rules and context. On a fresh test set of 68 real prompts, judged blind by Codex, both
+pre-registered criteria failed. The guard allowed at most 10% of briefs to file a request, delivery detail or rule
+only under context; 55 of 68 did (80.9%, Wilson 95% CI 70.0% to 88.5%). The agent that read the brief invented a
+requirement in 58 of 68 cases against 52 of 68 with the raw prompt, a difference that is not significant (McNemar
+p = 0.1796), so H1 failed without showing that the brief is worse. The judge preferred the raw prompt 44 to 24 (sign
+test p = 0.0205), and the brief cost a median 5.7% more tokens. Nothing from this study ships in lcc.
+
 # Limits
 
-- One run and one summarizer model (Claude Opus 5.5). Every arm used one answerer, Claude Sonnet 5.5; only `full_t`
-  and `stashed_t` were repeated with a second, `gpt-6.1-sol` (S6), and S6 came after the D verdicts were known.
-- S6 has no `none` arm, so whether `gpt-6.1-sol` saw LongHealth in training is not measured. Its pacing rule was
+- Every primary in both studies used one answerer, Claude Sonnet 5.5. A second answerer, `gpt-6.1-sol`, ran
+  `full_t` and `stashed_t` in S6 and `rag_t` in v2, all as secondaries; S6 came after the v1 verdicts were known,
+  and S11 pairs runs from different dates and CLI versions. The summarizers were Claude Opus 5.5 in v1 and Claude
+  Sonnet 5.5 in v2 (v2 Amendment 1), so S10, which compares their summaries, mixes the model with the budget.
+- Study 2 was designed after v1's results, on the same 18 targets and questions. It adds comparisons, not data.
+- Without records, GPT's `none` arm got 0.656 right, so GPT too can answer some questions without them. S6's pacing rule was
   waived for one arm (Second answerer, above).
+- v2 ran a single retriever setting, top 5 windows of 200 words per question; other window sizes or a reranker were
+  not tried.
 - `none` scored 0.597 with no records, against chance at 0.20, so some questions can be answered without the records.
   I did not test whether accuracies would be lower on records no model has seen.
 - UA was 0 in every arm, so the run cannot show whether the verifier prevents unsupported answers.
@@ -535,10 +747,10 @@ needs questions on which models do answer about absent patients.
   paper's tables.
 - Compaction was query-blind. In real use lcc sees the request and keeps the files it names; the query-aware variant
   was out of scope.
-- One session was dropped for a reason V2 does not list. Scoring it as V2 reads leaves the verdicts unchanged.
+- One v1 session was dropped for a reason V2 does not list. Scoring it as V2 reads leaves the verdicts unchanged.
 - Amendment 4 came after scoring, with the verdicts known. It removes one reporting line, the credit valuation, and
   changes no data, gate or verdict.
-- I built lcc, the harness and the protocol, with AI assistants (AI-use disclosure, below). No one outside the project
+- I built lcc, the harnesses and the protocols, with AI assistants (AI-use disclosure, below). No one outside the project
   has replicated the run.
 - Context sizes use lcc's heuristic token counter, not the model's tokenizer.
 
@@ -558,7 +770,19 @@ under `benchmarks/research/longhealth-v1/`:
 - `s6_codex.py`, whose sha256 Amendment 5 records, with `tests/test_longhealth_v1_s6.py`, and `results-s6.json`: the
   S6 driver, its tests, and the S6 results in the same format as `results.json`, with 2,120 item scores;
 - `PREPRINT.md`: this paper. `tests/test_longhealth_v1_preprint.py` checks the numbers quoted here against
-  `results.json` and the study's own files.
+  `results.json` and the studies' own files.
+
+Study 2 lives under `benchmarks/research/longhealth-v2/`: `PROTOCOL.md` with both v2 amendments, the driver
+`longhealth_v2.py` and the budget wrapper `recall_budget_shim.py` (sha256 in v2 Amendment 2) with
+`tests/test_longhealth_v2.py`, the retriever selection and coverage receipts (`rag-selection-pilot.json`,
+`rag-receipt-D.json`), the budget receipt `budgets-receipt-D.json`, and `RESULTS.md` with `results.json`, which
+holds 7,880 per-item scores keyed by patient, question number, condition, arm and answerer. The retriever weights
+are pinned by Hugging Face revision in the receipt.
+
+For the negative results: `benchmarks/research/intake-distill-v1/` holds that study's protocol, code, `RESULTS.md`
+and `stats.json`. The encoder study's protocol and code live in the private `lcc-judge` repository; its aggregate
+`results.json` (commit `fbb92d8` there) is copied to `benchmarks/research/encoder-ceiling-2026-11-05/` so the
+numbers above can be checked.
 
 The `head` pointer lives in `src/lcc/relevance/transcript_stash.py` at the pin
 `17d9595ca0f9b54cdec2e483cf389e8c8a1bb2ae`. The harness fetches LongHealth from `github.com/kbressem/LongHealth` at
@@ -588,9 +812,10 @@ the protocol, the harness changes and the reports as an independent second revie
 findings and the pilot report another. Claude Code drafted this paper from the repository's protocol and results
 files, Codex reviewed the draft, and a test ties its numbers to `results.json`. The decisions the protocol records as
 the owner's are mine: the route and call cap, the pilot decisions in Amendment 1, the billing switch in Amendment 3
-and the omission in Amendment 4. The models under test, Claude Sonnet 5.5 as answerer and Claude Opus 5.5 as
-summarizer, come from the same vendor as the main assistant. S6's answerer, `gpt-6.1-sol`, comes from the vendor of
-the reviewing assistant. I am responsible for the content.
+and the omission in Amendment 4, and in v2 the routes, caps and retriever downloads and the summarizer switch in v2
+Amendment 1. The models under test, Claude Sonnet 5.5 as answerer and Claude Opus 5.5 (v1) and Claude Sonnet 5.5
+(v2) as summarizers, come from the same vendor as the main assistant. The second answerer, `gpt-6.1-sol`, comes from
+the vendor of the reviewing assistant. I am responsible for the content.
 
 # Ethics
 
@@ -600,7 +825,8 @@ seek ethics review.
 # Competing interests and funding
 
 I maintain lcc, the tool under test, and run LookADev, a software business. The study had no external funding. Model
-calls ran on my own Claude subscription and on API credits I already held, and S6 ran on my ChatGPT Plus plan.
+calls ran on my own Claude subscription and on API credits I already held, and S6 and the v2 GPT arms ran on my
+ChatGPT Plus plan.
 
 # References
 
@@ -618,6 +844,12 @@ Compression. *ACL 2024*.
 [5] Efron B, Tibshirani RJ. *An Introduction to the Bootstrap*. Chapman & Hall, 1993.
 
 [6] Martins L. lcc (Local Context Compiler). `github.com/lucasmartins-ai/lcc`, MIT License.
+
+[7] Lewis P, Perez E, Piktus A, et al. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. *NeurIPS
+2020*. arXiv:2005.11401.
+
+[8] Jin Q, Kim W, Chen Q, Comeau DC, Yeganova L, Wilbur WJ, Lu Z. MedCPT: Contrastive Pre-trained Transformers with
+large-scale PubMed search logs for zero-shot biomedical information retrieval. *Bioinformatics* 39(11), btad651, 2023.
 
 # Appendix: per-patient differences
 
@@ -644,3 +876,29 @@ targets). `patient_12` lost its `ans_early` session to the drop.
 | `patient_18` | −7.5 | 13.6 | 0.0 | 2.5 |
 | `patient_19` | −5.0 | 16.7 | −11.1 | −10.0 |
 | `patient_20` | 2.5 | 12.5 | 0.0 | −7.5 |
+
+Table: Study 2 per-patient differences in percentage points for the 18 targets.
+
+| Patient | H4 (A) | H5 (A) | H6 (E) |
+|--------------|--------|--------|--------|
+| `patient_01` | 10.0 | 2.5 | 13.6 |
+| `patient_02` | 0.0 | 0.0 | −13.6 |
+| `patient_04` | 0.0 | −5.0 | −8.3 |
+| `patient_06` | 15.0 | 2.5 | −9.1 |
+| `patient_07` | 2.5 | 0.0 | 0.0 |
+| `patient_08` | −5.0 | −2.5 | −5.0 |
+| `patient_09` | −2.5 | 0.0 | −5.6 |
+| `patient_10` | 0.0 | 0.0 | 0.0 |
+| `patient_11` | 2.5 | 2.5 | 0.0 |
+| `patient_12` | 5.0 | 0.0 | 0.0 |
+| `patient_13` | 7.5 | −2.5 | 0.0 |
+| `patient_14` | 10.0 | 5.0 | −5.6 |
+| `patient_15` | 5.0 | 0.0 | 0.0 |
+| `patient_16` | 0.0 | 0.0 | −7.1 |
+| `patient_17` | 0.0 | 5.0 | 0.0 |
+| `patient_18` | 2.5 | −10.0 | 9.1 |
+| `patient_19` | 10.0 | −2.5 | 44.4 |
+| `patient_20` | 2.5 | 2.5 | 0.0 |
+
+`summary_m32` refused to summarize for `patient_19__ans_early` and scored 0 on that session, which drives the
+largest H6 difference.

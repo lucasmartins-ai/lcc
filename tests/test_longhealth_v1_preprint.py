@@ -1,7 +1,8 @@
-"""PREPRINT.md (benchmarks/research/longhealth-v1) quotes only numbers the study's files hold.
+"""PREPRINT.md (benchmarks/research/longhealth-v1) quotes only numbers the studies' files hold.
 
-The result tables are checked cell by cell against results.json. Every other number in the prose must be derivable
-from results.json or the location receipt, or appear in the study's own reports (RESULTS, PROTOCOL, PILOT).
+The result tables are checked cell by cell against results.json (v1) and ../longhealth-v2/results.json (Study 2).
+Every other number in the prose must be derivable from those files, the receipts, the two negative studies' JSON
+(intake-distill-v1/stats.json, encoder-ceiling-2026-11-05/results.json), or appear in the studies' own reports.
 """
 
 from __future__ import annotations
@@ -16,6 +17,20 @@ HERE = Path(__file__).resolve().parents[1] / "benchmarks" / "research" / "longhe
 DOC = (HERE / "PREPRINT.md").read_text(encoding="utf-8")
 RES = json.loads((HERE / "results.json").read_text(encoding="utf-8"))
 REC = json.loads((HERE / "location-receipt-D.json").read_text(encoding="utf-8"))
+RESEARCH = HERE.parent
+V2_DIR = RESEARCH / "longhealth-v2"
+INTAKE_DIR = RESEARCH / "intake-distill-v1"
+
+
+def _load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+V2 = _load(V2_DIR / "results.json")
+V2_RAG = _load(V2_DIR / "rag-receipt-D.json")
+V2_SEL = _load(V2_DIR / "rag-selection-pilot.json")
+INTAKE = _load(INTAKE_DIR / "stats.json")
+ENC = _load(RESEARCH / "encoder-ceiling-2026-11-05" / "results.json")
 ARMS = ("none", "full_t", "stashed_t", "stashed_0", "summary_s", "summary_clin", "stashed_v")
 MINUS = "−"
 # A number token: optional sign, thousands commas, decimals, an optional "/n". Not part of a word, id or hash.
@@ -44,6 +59,23 @@ def pp(x: float, sign: bool = True) -> set[str]:
         s = f"{v:{'+' if sign else ''}.1f}".replace("-", MINUS)
         out.add("0.0" if s.lstrip("+" + MINUS) == "0.0" else s)
     return out
+
+
+def pp2(x: float) -> set[str]:
+    """Percentage points with two decimals, as Study 2 writes them (results.json keeps 4 decimals, so exact)."""
+    s = f"{float(Decimal(str(x)) * 100):+.2f}".replace("-", MINUS)
+    return {s, s.lstrip("+")}
+
+
+def raw4(x: float) -> set[str]:
+    """A 4-decimal AUC difference, signed, as the encoder study writes it."""
+    s = f"{x:+.4f}".replace("-", MINUS)
+    return {s, s.lstrip("+")}
+
+
+def same2(text: str, *values: float) -> bool:
+    got = nums(text)
+    return len(got) == len(values) and all(g in pp2(v) for g, v in zip(got, values, strict=True))
 
 
 def same(text: str, *values: float) -> bool:
@@ -409,6 +441,7 @@ def _derived() -> set[str]:
             out.update(
                 {f"{v:.3f}", f"{v:.2f}", *pp(v), *pp(v, sign=False), *pp(abs(v), sign=False)}
             )
+            out.update({*pp2(v), *pp2(abs(v)), *raw4(v), f"{v:.4f}"})
 
     def walk(node) -> None:
         if isinstance(node, dict):
@@ -423,6 +456,16 @@ def _derived() -> set[str]:
             add(node)
 
     walk({k: v for k, v in RES.items() if k != "items"})
+    for doc in (
+        {k: v for k, v in V2.items() if k != "per_item_scores"},
+        {k: v for k, v in V2_RAG.items() if k != "sessions"},
+        V2_SEL,
+        INTAKE,
+        ENC,
+    ):
+        walk(doc)
+    add(len(V2["per_item_scores"]))
+    out.add(f"{(INTAKE['all']['tokens']['brief_over_raw_median'] - 1) * 100:.1f}")
     walk(list(by_condition().values()))
     sizes, recall = RES["sizes"], RES["secondary"]["S1_recall_behaviour"]["stashed_t"]
     kept = len({(i["patient"], i["condition"]) for i in RES["items"] if i["arm"] == "stashed_t"})
@@ -469,6 +512,292 @@ def test_every_number_in_the_prose_has_a_source():
         *(
             _tokens((HERE / f).read_text(encoding="utf-8"))
             for f in ("RESULTS.md", "PROTOCOL.md", "PILOT.md")
-        )
+        ),
+        *(
+            _tokens((d / f).read_text(encoding="utf-8"))
+            for d in (V2_DIR, INTAKE_DIR)
+            for f in ("RESULTS.md", "PROTOCOL.md")
+        ),
     )
     assert sorted(found - _derived() - reports) == []
+
+
+# Study 2 (LongHealth v2) and the negative results
+
+
+def test_v2_accuracy_table():
+    rows = table("Study 2 accuracy by arm")
+    claude = {k: v for k, v in V2["table_claude"].items() if k != "none"}
+    assert set(rows) == set(claude)
+    for arm, cells in rows.items():
+        t = claude[arm]
+        assert cells == [frac(t["A"]), frac(t["E"]), *(f"{k}/{n}" for k, n in (t["U"], t["UA"]))], (
+            arm
+        )
+
+
+def test_v2_primary_table():
+    rows = table("Study 2 primary contrasts")
+    prim, s12 = V2["primaries"], V2["S12_bonferroni_9833"]
+    keys = {
+        "H4": "H4_stashed_t_minus_rag_t_A",
+        "H5": "H5_stashed_t_minus_full_t_A",
+        "H6": "H6_stashed_tN_minus_summary_m32_E",
+    }
+    assert set(rows) == set(keys)
+    for label, key in keys.items():
+        t, b = prim[key], s12[label]
+        cells = rows[label]
+        assert same2(cells[2], t["diff"]) and same2(cells[3], t["lo"], t["hi"]), label
+        assert same2(cells[4], b["lo"], b["hi"]) and b["diff"] == t["diff"], label
+        assert cells[-1] == f"**{t['verdict']['hypothesis']}**", label
+    assert prim["H4_stashed_t_minus_rag_t_A"]["lo"] > -0.05
+    assert prim["H5_stashed_t_minus_full_t_A"]["lo"] > -0.05
+    assert not prim["H6_stashed_tN_minus_summary_m32_E"]["lo"] > 0
+
+
+def test_v2_secondary_table():
+    c = V2["secondaries"]["contrasts"]
+    want = [
+        c[k]
+        for k in (
+            "S9_stashed_t_vs_summary_m32_A",
+            "S9_stashed_t_vs_summary_m32_E",
+            "S9_stashed_t_vs_summary_m11_A",
+            "S9_stashed_t_vs_summary_m11_E",
+            "S11_GPT_stashed_t_vs_rag_t_A",
+            "S11_GPT_stashed_t_vs_rag_t_E",
+            "S11_GPT_full_t_vs_rag_t_A",
+        )
+    ]
+    cells = [v[0] for v in table("Study 2 secondary contrasts").values()]
+    assert len(cells) == len(want)
+    for cell, t in zip(cells, want, strict=True):
+        assert same2(cell, t["diff"], t["lo"], t["hi"]), cell
+
+
+def test_v2_gpt_table():
+    rows = table("Study 2 GPT accuracy")
+    gpt = V2["table_gpt_combined_s6_v2"]
+    assert set(rows) == {"full_t", "stashed_t", "rag_t"}
+    for arm, cells in rows.items():
+        t = gpt[f"gpt_{arm}"]
+        assert cells == [frac(t["A"]), frac(t["E"])], arm
+    # S6's stashed_t and full_t are the v1 S6 runs, unchanged
+    s6 = _load(HERE / "results-s6.json")["table"]
+    assert all(gpt[f"gpt_{a}"]["A"] == s6[a]["A"] for a in ("full_t", "stashed_t"))
+
+
+def test_v2_token_table():
+    use = V2["usage_tokens_claude"]
+    rows = table("Study 2 cumulative Claude token use")
+    assert {f"claude_{a}" for a in rows} == set(use)
+    full = use["claude_full_t"]["total"]
+    for arm, (tokens, ratio) in rows.items():
+        total = use[f"claude_{arm}"]["total"]
+        assert tokens == f"{total:,}" and ratio == f"{total / full:.2f}", arm
+
+
+def test_v2_per_patient_table():
+    rows = table("Study 2 per-patient differences")
+    prim = V2["primaries"]
+    keys = (
+        "H4_stashed_t_minus_rag_t_A",
+        "H5_stashed_t_minus_full_t_A",
+        "H6_stashed_tN_minus_summary_m32_E",
+    )
+    assert list(rows) == sorted(prim[keys[0]]["per_patient"])
+    for patient, cells in rows.items():
+        assert same(" ".join(cells), *(prim[k]["per_patient"][patient] for k in keys)), patient
+
+
+def _hits(pattern: str) -> list[tuple[str, ...]]:
+    hits = re.findall(pattern.replace(" ", r"\s+"), DOC)
+    assert hits, pattern
+    return [h if isinstance(h, tuple) else (h,) for h in hits]
+
+
+def test_v2_prose_in_context():
+    """Each Study 2 number in the prose is tied to its own field."""
+    prim, c = V2["primaries"], V2["secondaries"]["contrasts"]
+    h4, h5, h6 = (
+        prim[k]
+        for k in (
+            "H4_stashed_t_minus_rag_t_A",
+            "H5_stashed_t_minus_full_t_A",
+            "H6_stashed_tN_minus_summary_m32_E",
+        )
+    )
+    gpt = c["S11_GPT_stashed_t_vs_rag_t_A"]
+
+    def check(pattern: str, *values: float) -> None:
+        for hit in _hits(pattern):
+            assert same2(" ".join(hit), *values), (pattern, hit)
+
+    def exact(pattern: str, *want: object) -> None:
+        for hit in _hits(pattern):
+            assert list(hit) == [str(w) for w in want], (pattern, hit)
+
+    trio = lambda t: (t["diff"], t["lo"], t["hi"])  # noqa: E731
+    check(
+        r"scored (\S+) points higher on answerable questions \(95% CI (\S+) to (\S+)\)", *trio(h4)
+    )
+    check(r"the same contrast was (\S+) points \(95% CI (\S+) to (\S+)\)", *trio(gpt))
+    check(r"also passed \(H5\): (\S+) points \(95% CI (\S+) to (\S+)\)", *trio(h5))
+    check(r"was ahead by (\S+) points \(95% CI (\S+) to (\S+)\)", *trio(h6))
+    check(
+        r"\(S7: (\S+) points with the target stashed, (\S+) with it in view\)",
+        c["S7_H4_ans_early_A"]["diff"],
+        c["S7_H4_ans_late_A"]["diff"],
+    )
+    check(
+        r"under the substring rule \((\S+)\)", V2["substring_sensitivity"]["H4_substring"]["diff"]
+    )
+    budget = c["S9_stashed_tN_vs_stashed_t_E"]
+    check(
+        r"cost the stash (\S+) points on E against uncapped `stashed_t` \(S9, (\S+) to (\S+)\)",
+        *trio(budget),
+    )
+    lead = c["S9_stashed_t_vs_summary_m32_E"]["diff"]
+    check(
+        r"the cap cost the stash (\S+) points on E, most of the (\S+)-point lead",
+        -budget["diff"],
+        lead,
+    )
+    agree = V2["secondaries"]["S8_S10"]["agreement"]
+    st = agree["stashed_t"]
+    exact(
+        r"agreed with v1 on (\S+) of (\S+) shared items \((\S+)%\) for `stashed_t` and on (\S+)% for `full_t`",
+        f"{st['agree']:,}",
+        f"{st['shared_items']:,}",
+        f"{st['agreement_rate'] * 100:.2f}",
+        f"{agree['full_t']['agreement_rate'] * 100:.2f}",
+    )
+    rb = V2["recall_behaviour"]
+    early = V2["gates"]["V2_drops_by_hyp"]["H6"]["total"] // 3
+    exact(
+        r"(\d+) of the (\d+) `ans_early` sessions",
+        rb["stashed_tN"]["R3_budget_hit_sessions"],
+        early,
+    )
+    exact(
+        r"R1 fell from (\S+) in `stashed_t` to (\S+)\.",
+        f"{rb['stashed_t']['R1_gold_recalled_rate']:.3f}",
+        f"{rb['stashed_tN']['R1_gold_recalled_rate']:.3f}",
+    )
+    exact(
+        r"covered the answer span for (\S+)% of answerable\s+questions and the answer's file for (\S+)%",
+        f"{V2_RAG['span_coverage'] * 100:.2f}",
+        f"{V2_RAG['file_coverage'] * 100:.2f}",
+    )
+    cand = V2_SEL["candidates"]
+    exact(
+        r"MedCPT covered (\d+) of (\d+) pilot questions,\s+`bge-base-en-v1.5` and BM25 (\d+) each",
+        cand["MedCPT"]["span_covered"],
+        cand["MedCPT"]["answerable"],
+        cand["bm25"]["span_covered"],
+    )
+    assert V2_SEL["winner"] == "MedCPT" == V2_RAG["retriever"]
+    assert cand["bm25"]["span_covered"] == cand["bge-base-en-v1.5"]["span_covered"]
+    calls = V2["calls"]
+    exact(
+        r"used (\d+) of\s+its (\d+)-call cap and the GPT route (\d+) of (\d+)",
+        calls["claude"],
+        calls["claude_cap"],
+        calls["gpt"],
+        calls["gpt_cap"],
+    )
+    exact(r"`full_t` reached (\S+ = \S+) on A \(V1\)", frac(V2["table_claude"]["full_t"]["A"]))
+    exact(
+        r"GPT's `none` reached (\S+ = \S+) with no records", frac(V2["table_gpt"]["gpt_none"]["A"])
+    )
+    gpt_none = V2["table_gpt"]["gpt_none"]["A"]
+    exact(r"Without records, GPT's `none` arm got (\S+) right", f"{gpt_none[0] / gpt_none[1]:.3f}")
+    exact(
+        r"a median\s+(\S+) of `C` against (\S+) for `stashed_t`",
+        f"{V2_RAG['rag_over_C_median']:.2f}",
+        f"{rb['stashed_t']['R5_restored_over_C_median']:.2f}",
+    )
+    use = {k.removeprefix("claude_"): v["total"] for k, v in V2["usage_tokens_claude"].items()}
+    fewer = {
+        a: f"{(1 - use['stashed_t'] / use[a]) * 100:.0f}" for a in ("summary_m32", "summary_m11")
+    }
+    assert fewer["summary_m32"] == fewer["summary_m11"]  # "than either" holds for both summaries
+    exact(r"`stashed_t` used (\d+)% fewer tokens than `summary_m32`", fewer["summary_m32"])
+    exact(r"used about (\d+)% fewer tokens than either", fewer["summary_m32"])
+    assert V2["drops_and_refusals"]["claude_refusals"]["summary_m32"] == ["patient_19__ans_early"]
+    assert V2["drops_and_refusals"]["claude_dropped"]["summary_m11"] == ["patient_19__ans_late"]
+    s9 = V2["secondaries"]["S9_summaries"]["summary_m32"]
+    assert s9["reasked"] == s9["cut"] == 0 and s9["all_S_le_N"] and s9["n_finals"] == 54
+
+
+def test_negative_results_in_context():
+    """The encoder and intake numbers come from their own JSON fields."""
+    boot, pop = ENC["bootstrap"], ENC["population"]
+    assert ENC["hypotheses_passed"] == {"H1": False, "H2": False, "H3": False}
+    assert set(ENC["verdict"].values()) == {"no gain shown"}
+
+    def enc(pattern: str, *values: float) -> None:
+        for hit in _hits(pattern):
+            got = nums(" ".join(hit))
+            assert len(got) == len(values) and all(
+                g in raw4(v) for g, v in zip(got, values, strict=True)
+            ), (pattern, hit)
+
+    for hit in _hits(r"held-out set of\s+(\S+) items from (\d+) session groups"):
+        assert list(hit) == [f"{pop['items']:,}", str(pop["groups"])]
+    h2 = boot["H2"]["recall"]
+    enc(r"vectors added (\S+) recall AUC \(95% CI (\S+) to (\S+)\)", h2["mean"], *h2["ci95"])
+    h1, h3 = boot["H1"]["all_kept"], boot["H3"]["all_kept"]
+    enc(
+        r"(\S+) \((\S+) to (\S+)\) with the encoder, (\S+) \((\S+) to (\S+)\) without it",
+        h1["mean"],
+        *h1["ci95"],
+        h3["mean"],
+        *h3["ci95"],
+    )
+
+    a = INTAKE["all"]
+    h2g, h1i, better = a["H2_filing_guard"], a["H1_invented"], a["better"]
+    for hit in _hits(r"(\d+) of (\d+) did \((\S+)%, Wilson 95% CI (\S+)% to (\S+)%\)"):
+        assert list(hit) == [
+            str(h2g["misfiled_count"]),
+            str(INTAKE["n"]),
+            f"{h2g['misfiled_rate'] * 100:.1f}",
+            f"{h2g['wilson_95_lo'] * 100:.1f}",
+            f"{h2g['wilson_95_hi'] * 100:.1f}",
+        ]
+    assert not INTAKE["verdict"]["H2_guard_passes"] and not INTAKE["verdict"]["H1_primary_passes"]
+    for hit in _hits(
+        r"requirement in (\d+) of (\d+) cases against (\d+) of (\d+) with the raw prompt"
+    ):
+        assert list(hit) == [
+            str(h1i["brief_count"]),
+            str(INTAKE["n"]),
+            str(h1i["raw_count"]),
+            str(INTAKE["n"]),
+        ]
+    for hit in _hits(r"\(McNemar\s+p = (\S+)\)"):
+        assert list(hit) == [f"{h1i['exact_mcnemar_p']:.4f}"]
+    for hit in _hits(r"preferred the raw prompt (\d+) to (\d+) \(sign\s+test p = (\S+)\)"):
+        assert list(hit) == [str(better["raw"]), str(better["brief"]), f"{better['sign_p']:.4f}"]
+    for hit in _hits(r"cost a median (\S+)% more tokens"):
+        assert list(hit) == [f"{(a['tokens']['brief_over_raw_median'] - 1) * 100:.1f}"]
+
+
+def test_evidence_page_sections_4_and_5_have_sources():
+    """docs/EVIDENCE.md's public-data and negative-result sections quote only numbers these files hold."""
+    page = (RESEARCH.parents[1] / "docs" / "EVIDENCE.md").read_text(encoding="utf-8")
+    part = page[page.index("## 4. Public data") : page.index("## Limits")]
+    text = re.sub(r"`[^`]*`|\(\.\./[^)]*\)", " ", part)
+    millions = {
+        f"{v['total'] / 1e6:.2f}" for v in V2["usage_tokens_claude"].values()
+    }  # "4.84 M" style
+    reports = set().union(
+        *(
+            _tokens((d / "RESULTS.md").read_text(encoding="utf-8"))
+            for d in (HERE, V2_DIR, INTAKE_DIR)
+        )
+    )
+    assert {"+3.61", "+5.57", "94.31", "+0.0023"} <= _tokens(text)
+    assert sorted(_tokens(text) - _derived() - reports - millions) == []
