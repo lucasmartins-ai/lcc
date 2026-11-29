@@ -547,3 +547,23 @@ are kept, published in `PILOT.md`, and are not reused.
    unfinished eligibility file, check both SD and IV counts when merging supply, and refuse to run a session built
    before this amendment. The first pilot's sessions, stashes, answers and recall logs moved to a private archive, so
    no first-pilot question or answer can be reused.
+
+### Amendment 4 (2026-11-29, after the second pilot's `none` arm and before any D answer)
+
+The second pilot's `none` arm (8 calls) scored 0.517 on SD and 0.514 on IV, so V3 failed again. A rule with no model,
+"pick the option that the most other trajectories of the repository printed", scored 0.569 on those items: the gold
+is a line of C that other trajectories also printed, while a distractor, absent from C, tends to be rarer. The owner
+chose to match that frequency.
+
+1. **Spread.** A line's spread is the number of other trajectories of the repository whose tool outputs contain it
+   (as a whole normalized line). Its class is the spread's bit length: 0, 1, 2–3, 4–7, and so on.
+2. **Matched distractors.** On top of Amendment 3, every distractor has the gold's spread class. A gold printed by no
+   other trajectory (class 0) cannot be matched, since every same-input distractor comes from another trajectory, so
+   such lines are never golds.
+3. **Why classes, not exact counts.** An offline check on 38 sessions eligible under Amendment 3 kept 5 with exact
+   counts and 11 with classes. Classes leave some cue inside a class; the `none` arm measures what remains.
+4. **Supply and draws.** The supply phase, eligibility rule, D rule and pilot rule of Amendment 3 apply unchanged to
+   the matched targets. The second pilot's sessions, answers and supply file moved to a private archive.
+5. **Run order.** As in Amendment 3: `none` first; if V3 fails, the run stops and goes back to the owner.
+6. **Review.** The Codex review and its delta pass are spent for this task, so this change was reviewed by a fresh
+   subagent instead, before the third pilot.

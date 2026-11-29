@@ -532,7 +532,11 @@ def pool_of(items: list[tuple[str, list[dict]]]) -> dict:
                     if k is not None:
                         keyed.setdefault((t, relaxed, k), set()).update(ok)
             calls.append((t, m, tool or "", inp, text))
-    return {"lines": lines, "keyed": keyed, "calls": calls}
+    spread: dict[str, set[str]] = {}
+    for (t, _tool), ls in lines.items():
+        for x in ls:
+            spread.setdefault(x, set()).add(t)
+    return {"lines": lines, "keyed": keyed, "calls": calls, "spread": spread}
 
 
 class Pools:
@@ -578,6 +582,18 @@ class Pools:
         return sorted(out)
 
 
+def spread_class(k: int) -> int:
+    """Amendment 4: distractors match the gold's spread class. Spread: the number of other trajectories of the
+    repository whose outputs contain the line. Class: its bit length (0, 1, 2-3, 4-7, ...); exact counts left too few
+    targets (offline check on 38 sessions: 5 eligible against 11)."""
+    return k.bit_length()
+
+
+def spread_of(pools: Pools, repo: str, traj_id: str):
+    sp = pools.repo(repo).get("spread", {})
+    return lambda x: len(sp.get(x, set()) - {traj_id})
+
+
 def same_input_tiers(pools: Pools, repo: str, traj_id: str, tool: str, inp: str) -> list:
     """Amendment 3: distractors come only from outputs of the same input in other trajectories of the repository:
     exact key first, then the relaxed key. No other tier."""
@@ -604,18 +620,26 @@ def has_supply(sess: Session, gold: str, tiers, avoid: tuple[str, ...], n: int =
 
 def supplied(sess: Session, tg: dict, pools: Pools, repo: str, traj_id: str) -> dict:
     """Amendment 3: per kind, the targets with at least one gold candidate that has 4 same-input distractors, as
-    {(i, j): (golds, tiers, avoid)}."""
+    {(i, j): (golds, tiers_for, avoid)}. Amendment 4: only distractors whose spread class equals the gold's count, so
+    `tiers_for(gold)` gives that gold's tiers."""
     results = {(i, j): (rid, text) for i, j, rid, text in sess.results}
     out: dict[str, dict] = {"SD": {}, "IV": {}}
+    spread = spread_of(pools, repo, traj_id)
+
+    def matched(tiers):
+        def tiers_for(gold):
+            c = spread_class(spread(gold))
+            return [lambda t=t: [x for x in t() if spread_class(spread(x)) == c] for t in tiers]
+        return tiers_for
     for kind in ("SD", "IV"):
         for i, j in tg[kind]:
             rid, text = results[(i, j)]
             _m, tool, inp = sess.calls[rid]
             avoid = naming(inp)
-            tiers = same_input_tiers(pools, repo, traj_id, tool, inp)
-            golds = [g for g in sess.unique_lines(text, avoid=avoid) if has_supply(sess, g, tiers, avoid)]
+            tiers_for = matched(same_input_tiers(pools, repo, traj_id, tool, inp))
+            golds = [g for g in sess.unique_lines(text, avoid=avoid) if has_supply(sess, g, tiers_for(g), avoid)]
             if golds:
-                out[kind][(i, j)] = (golds, tiers, avoid)
+                out[kind][(i, j)] = (golds, tiers_for, avoid)
     return out
 
 
@@ -651,9 +675,9 @@ def generate(traj_id: str, repo: str, payload: list[dict], compacted: list[dict]
     for kind, (i, j) in picks:
         rid, text = results[(i, j)]
         m, tool, inp = sess.calls[rid]
-        golds, tiers, avoid = sup[kind][(i, j)]
+        golds, tiers_for, avoid = sup[kind][(i, j)]
         gold = rng.choice(golds)
-        dis = draw_options(rng, gold, tiers, sess, avoid=avoid)
+        dis = draw_options(rng, gold, tiers_for(gold), sess, avoid=avoid)
         if dis is None:
             problems.append({"kind": kind, "m": i, "why": "distractors"})
             continue

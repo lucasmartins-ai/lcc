@@ -166,6 +166,8 @@ def _repo_pool():
         same = [("bash", _out(f"o{k}x{j}"), {"command": f"cd /testbed && cmd {j}"}) for j in range(8)]
         own = [("bash", _out(f"o{k}u{j}"), {"command": f"o{k}-{j}"}) for j in range(3)]
         others.append((f"other{k}", _payload(same + own)))
+    # Amendment 4: a trajectory that printed the session's own outputs, so every gold has spread 1 like the distractors
+    others.append(("mirror", _session()[0]))
     return others
 
 
@@ -199,6 +201,8 @@ def test_generate_follows_the_rules_and_passes_the_audit():
         else:
             gold = q["options"]["ABCDE".index(q["gold"])]
             assert gold == q["gold_line"] and gold in s.unique_lines(s.results[(q["m_result"] - 3) // 2][3])
+            sp = B.spread_of(pools, "repo", "me")
+            assert {B.spread_class(sp(o)) for o in q["options"]} == {1}  # Amendment 4: same spread class
             assert all(not s.occurs(o) for o in q["options"] if o != gold)
             j = int(json.loads(q["input"])["command"].split()[-1])
             assert all(o.startswith(f"o") and f"x{j} line" in o for o in q["options"] if o != gold)  # same input
@@ -225,6 +229,15 @@ def test_audit_catches_a_visible_sd_gold_and_a_present_distractor():
     assert B.audit_session({"traj_id": "me", "C": p, "Cp": cp, **bad}) == [f"me Q{iv['qno']} IV: option present in C"]
 
 
+def test_spread_class_and_unmatched_gold():
+    assert [B.spread_class(k) for k in (0, 1, 2, 3, 4, 7, 8)] == [0, 1, 2, 2, 3, 3, 4]
+    p, cp = _session()
+    pools = _fake_pools("repo", [("me", p), *_repo_pool()[:-1]])  # no mirror: every gold has spread 0
+    sess = B.Session(p)
+    sup = B.supplied(sess, B.classify(sess, cp), pools, "repo", "me")
+    assert sup == {"SD": {}, "IV": {}}
+
+
 def test_input_key():
     ed = lambda d: json.dumps(d)  # noqa: E731
     assert B.input_key("str_replace_editor", ed({"command": "view", "path": "/a", "view_range": [1, 9]})) == \
@@ -240,7 +253,8 @@ def test_input_key():
 def test_targets_without_same_input_supply_are_not_asked():
     p, cp = _session()
     other = [("o", _payload([("bash", _out(f"o{j}"), {"command": f"cmd {j}"}) for j in (0, 4)]
-                            + [("str_replace_editor", _out("edit"), {"command": "view", "path": "/a"})]))]
+                            + [("str_replace_editor", _out("edit"), {"command": "view", "path": "/a"})])),
+             ("mirror", p)]
     pools = _fake_pools("repo", [("me", p), *other])
     sess = B.Session(p)
     sup = B.supplied(sess, B.classify(sess, cp), pools, "repo", "me")
