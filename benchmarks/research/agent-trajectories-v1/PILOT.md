@@ -58,3 +58,20 @@ the file, or another trajectory's injected change). That asymmetry is a measured
 (0.57 against 0.40, on 40 and 15 items) is a weaker hint, not an established cause.
 
 Per-item 0/1 scores of this run: `results-pilot-2.json`.
+
+## Third pilot (Amendment 4, spread-matched distractors), `none` arm only
+
+- Eligibility under Amendment 4: 163 of 1,170 sessions, in 44 repositories. The D draw (cap 2 per repository,
+  unchanged) gives 63 sessions in 40 repositories, 244 SD questions planned, power 0.35 (Amendment 3: 0.54).
+- Set: 7 sessions in 4 of the first pilot's repositories, 68 questions (26 SD, 28 IV, 14 U). Audit: 0 problems.
+  Stash checks: 7/7 ok. Calls: 7 (`none`); 56 of 800 used in all.
+
+| `none` (options only) | SD | IV | SD + IV (V3) |
+|---|---|---|---|
+| first pilot | 0.765 (34) | 0.660 (50) | 0.702 |
+| second pilot | 0.517 (29) | 0.514 (37) | 0.515 |
+| third pilot | 0.346 (26) | 0.214 (28) | 0.278 |
+
+**V3 passes** (pooled accuracy 0.278 ≤ 0.35; chance 0.20). SD alone sits at the limit, on 26 items. The "most
+widespread option" rule now scores 0.424 on these 54 items (second pilot: 0.569); the cue left inside a spread class
+is the one Amendment 4 item 3 names. `stashed_0` (V6) has not run. Per-item scores: `results-pilot-3.json`.

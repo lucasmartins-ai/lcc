@@ -2,20 +2,19 @@
  "tool_call_rows": 9116,
  "recomputed": 2767,
  "recomputed_differs_from_part_a": [],
- "eligible": 589,
- "eligible_repositories": 67,
- "repositories_with_2_eligible": 56,
+ "eligible": 163,
+ "eligible_repositories": 44,
+ "repositories_with_2_eligible": 26,
  "over_context_cap": 0,
  "context_cap": null,
  "pilot": [
-  "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
-  "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+  "PyCQA__flake8.cf1542ce.lm_rewrite__nzd9ovhl.f202utas",
+  "PyCQA__flake8.cf1542ce.lm_rewrite__nzd9ovhl.3qdud4nz",
   "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
-  "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
-  "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
   "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
-  "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
-  "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz"
+  "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+  "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+  "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz"
  ],
  "pilot_repositories": [
   "PyCQA__flake8",
@@ -25,43 +24,43 @@
   "python-trio__trio"
  ],
  "D_info": {
-  "sessions": 115,
-  "repositories": 63,
-  "sd_questions_planned": 417,
-  "power": 0.541,
+  "sessions": 63,
+  "repositories": 40,
+  "sd_questions_planned": 244,
+  "power": 0.351,
   "walk_exhausted": true
  },
  "eligible_before_supply": 1170,
  "sd_targets_per_eligible_session": {
-  "n": 589,
+  "n": 163,
+  "min": 3,
+  "median": 6,
+  "p90": 11,
+  "max": 20,
+  "sum_capped_5": 748
+ },
+ "iv_targets_per_eligible_session": {
+  "n": 163,
+  "min": 3,
+  "median": 12,
+  "p90": 21,
+  "max": 32,
+  "sum_capped_5": 807
+ },
+ "sd_supplied_per_eligible_session": {
+  "n": 163,
   "min": 3,
   "median": 4,
   "p90": 8,
-  "max": 20,
-  "sum_capped_5": 2469
- },
- "iv_targets_per_eligible_session": {
-  "n": 589,
-  "min": 3,
-  "median": 10,
-  "p90": 20,
-  "max": 39,
-  "sum_capped_5": 2894
- },
- "sd_supplied_per_eligible_session": {
-  "n": 589,
-  "min": 3,
-  "median": 4,
-  "p90": 7,
-  "max": 19,
-  "sum_capped_5": 2233
+  "max": 15,
+  "sum_capped_5": 635
  },
  "iv_supplied_per_eligible_session": {
-  "n": 589,
+  "n": 163,
   "min": 3,
-  "median": 7,
-  "p90": 15,
-  "max": 39,
-  "sum_capped_5": 2732
+  "median": 6,
+  "p90": 12,
+  "max": 29,
+  "sum_capped_5": 737
  }
 }
