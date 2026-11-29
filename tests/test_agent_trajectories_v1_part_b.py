@@ -79,6 +79,8 @@ def test_line_ok_bounds():
     assert B.line_ok("a" * 12) and B.line_ok("a" * 160)
     assert not B.line_ok("a" * 11) and not B.line_ok("a" * 161)
     assert not B.line_ok("1234567890123")  # no letter
+    assert not B.line_ok("... eliding lines 132-181 ...")
+    assert not B.line_ok("The file /testbed/a.py has been edited. Here's the result of running `cat -n` on a snippet")
 
 
 def test_unique_lines_use_substring_occurrence():
@@ -300,3 +302,29 @@ def test_cached_retries_infra_errors_but_not_answers(tmp_path):
     out = B.cached(tmp_path / "a.json", flaky)
     assert out["ok"] and out["attempts"] == 2 and out["retry_usage"] == {"input": 3}
     assert B.cached(tmp_path / "a.json", lambda: pytest.fail("re-ran a cached answer"))["text"] == "Q1: F"
+
+
+def test_norm_line_drops_cat_n_numbers_before_every_rule():
+    assert B.norm_line("   253\t    return compute(x)  ") == "return compute(x)"
+    assert B.norm_line("662             It can be softmax") == "It can be softmax"
+    assert B.norm_line("6 import functools") == "import functools"
+    assert B.norm_line("2024-01-01 started") == "2024-01-01 started"
+    view1 = "\n".join(f"{k:6d}\tdef function_number_{k}(arg):" for k in range(1, 40))
+    view2 = "\n".join(f"{k + 5:6d}\tdef function_number_{k}(arg):" for k in range(1, 40))  # same code, shifted
+    p = _payload([("str_replace_editor", view1, {"command": "view"}), ("str_replace_editor", view2, {"command": "v"})])
+    s = B.Session(p)
+    assert s.unique_lines(view1) == []  # the numbers differ, the code does not: never unique
+
+
+def test_lines_naming_the_call_input_are_never_options():
+    path = "/testbed/src/module_under_test.py"
+    view = f"Here's the result of running `cat -n` on {path}:\n" + _out("v")
+    p = _payload([("str_replace_editor", view, {"command": "view", "path": path})])
+    s = B.Session(p)
+    avoid = B.naming(s.calls["call_0"][2])
+    assert avoid == (path,)  # "view" is under 8 characters
+    lines = s.unique_lines(view, avoid=avoid)
+    assert lines and not any(path in x for x in lines)
+    got = B.draw_options(random.Random(0), "x" * 40, [lambda: [f"opened {path} ok here", "a different option line"]],
+                         s, n=1, avoid=avoid)
+    assert got == ["a different option line"]

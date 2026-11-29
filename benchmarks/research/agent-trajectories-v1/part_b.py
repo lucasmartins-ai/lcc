@@ -187,8 +187,21 @@ def _leaves(obj) -> list[str]:
     return []
 
 
+NUMBERED = re.compile(r"^[0-9]+[ \t]+")  # `cat -n` and the editor's views: "   253\t<code>"
+
+
+def norm_line(raw: str) -> str:
+    """A candidate line: stripped, without a `cat -n` line-number prefix (Amendment 2: the number would let a view's
+    range in the call input rule options in or out)."""
+    return NUMBERED.sub("", raw.strip(), count=1).strip()
+
+
+# The editor's own template lines carry a line range or a path (Amendment 2), never an output's content.
+TEMPLATE = re.compile(r"^\.\.\. eliding lines [0-9]+-[0-9]+ \.\.\.$|Here's the result of running `cat -n`")
+
+
 def line_ok(s: str) -> bool:
-    return LINE_MIN <= len(s) <= LINE_MAX and any(ch.isalpha() for ch in s)
+    return LINE_MIN <= len(s) <= LINE_MAX and any(ch.isalpha() for ch in s) and not TEMPLATE.search(s)
 
 
 class Session:
@@ -219,17 +232,18 @@ class Session:
             c: dict[str, int] = {}
             for *_, t in self.results:
                 for ln in t.split("\n"):
-                    s = ln.strip()
+                    s = norm_line(ln)
                     c[s] = c.get(s, 0) + 1
             self._line_counts = c
         return self._line_counts
 
-    def unique_lines(self, text: str, first_only: bool = False) -> list[str]:
-        """Lines of one result that occur once across all results and nowhere in a message text or call input."""
+    def unique_lines(self, text: str, first_only: bool = False, avoid: tuple[str, ...] = ()) -> list[str]:
+        """Lines of one result that occur once across all results and nowhere in a message text or call input, and
+        that contain none of `avoid` (the naming call's input values, Amendment 2)."""
         counts, out = self.line_counts(), []
-        for s in sorted({ln.strip() for ln in text.split("\n")}):
+        for s in sorted({norm_line(ln) for ln in text.split("\n")}):
             if (line_ok(s) and counts.get(s) == 1 and self.results_blob.count(s) == 1
-                    and s not in self.other_blob):
+                    and s not in self.other_blob and not names(s, avoid)):
                 out.append(s)
                 if first_only:
                     break
@@ -237,6 +251,20 @@ class Session:
 
     def occurs(self, s: str) -> bool:
         return s in self.all_blob
+
+
+def naming(inp_text: str) -> tuple[str, ...]:
+    """The single-line string values (8+ characters) of a call input: a path, a command. An option that contains one
+    could be told from the question's own input text (Amendment 2)."""
+    try:
+        leaves = _leaves(json.loads(inp_text))
+    except ValueError:
+        return ()
+    return tuple(sorted({x.strip() for x in leaves if "\n" not in x and len(x.strip()) >= 8}))
+
+
+def names(s: str, avoid: tuple[str, ...]) -> bool:
+    return any(a in s for a in avoid)
 
 
 def big_enough(text: str) -> bool:
@@ -247,8 +275,9 @@ def classify(sess: Session, compacted: list[dict]) -> dict[str, list[tuple[int, 
     """SD / IV targets as (message, result index), sorted. SD: the result is a stash pointer in C'. IV: unchanged."""
     cp = results_map(compacted)
     out: dict[str, list[tuple[int, int]]] = {"SD": [], "IV": []}
-    for i, j, _rid, text in sess.results:
-        if not big_enough(text) or not sess.unique_lines(text, first_only=True):
+    for i, j, rid, text in sess.results:
+        avoid = naming(sess.calls[rid][2]) if rid in sess.calls else ()
+        if not big_enough(text) or not sess.unique_lines(text, first_only=True, avoid=avoid):
             continue
         new = cp.get((i, j))
         if new is None:
@@ -419,7 +448,7 @@ def pool_of(items: list[tuple[str, list[dict]]]) -> dict:
         s = Session(payload)
         for i, _j, rid, text in s.results:
             m, tool, inp = s.calls.get(rid, (i, None, ""))
-            lines.setdefault((t, tool or ""), set()).update(x for x in (ln.strip() for ln in text.split("\n"))
+            lines.setdefault((t, tool or ""), set()).update(x for x in (norm_line(ln) for ln in text.split("\n"))
                                                             if line_ok(x))
             calls.append((t, m, tool or "", inp, text))
     return {"lines": lines, "calls": calls}
@@ -455,12 +484,14 @@ class Pools:
         return sorted(out)
 
 
-def draw_options(rng: random.Random, ref: str, tiers, sess: Session, n: int = 4) -> list[str] | None:
-    """n lines from the first tiers that have them: length within half and double of `ref`, absent from C, distinct."""
+def draw_options(rng: random.Random, ref: str, tiers, sess: Session, n: int = 4,
+                 avoid: tuple[str, ...] = ()) -> list[str] | None:
+    """n lines from the first tiers that have them: length within half and double of `ref`, absent from C, distinct,
+    containing none of `avoid`."""
     picked: list[str] = []
     lo, hi = len(ref) / 2, len(ref) * 2
     for tier in tiers:
-        cand = [s for s in tier() if lo <= len(s) <= hi and s != ref and s not in picked]
+        cand = [s for s in tier() if lo <= len(s) <= hi and s != ref and s not in picked and not names(s, avoid)]
         rng.shuffle(cand)
         for s in cand:
             if not sess.occurs(s):
@@ -489,12 +520,13 @@ def generate(traj_id: str, repo: str, payload: list[dict], compacted: list[dict]
     for kind, (i, j) in picks:
         rid, text = results[(i, j)]
         m, tool, inp = sess.calls[rid]
-        gold = rng.choice(sess.unique_lines(text))
+        avoid = naming(inp)
+        gold = rng.choice(sess.unique_lines(text, avoid=avoid))
         tiers = [lambda tool=tool: pools.candidates(repo, traj_id, tool),
                  lambda: pools.candidates(repo, traj_id, None)]
-        dis = draw_options(rng, gold, tiers, sess)
+        dis = draw_options(rng, gold, tiers, sess, avoid=avoid)
         if dis is None:
-            dis = draw_options(rng, gold, tiers + other_tiers(tool) + other_tiers(None), sess)
+            dis = draw_options(rng, gold, tiers + other_tiers(tool) + other_tiers(None), sess, avoid=avoid)
         if dis is None:
             problems.append({"kind": kind, "m": i, "why": "distractors"})
             continue
@@ -513,7 +545,9 @@ def generate(traj_id: str, repo: str, payload: list[dict], compacted: list[dict]
         for k, (t, _cm, tool, inp, out) in enumerate(calls):
             if k in used:
                 continue
-            lines = sorted({x for x in (ln.strip() for ln in out.split("\n")) if line_ok(x) and not sess.occurs(x)})
+            avoid = naming(inp)
+            lines = sorted({x for x in (norm_line(ln) for ln in out.split("\n"))
+                            if line_ok(x) and not sess.occurs(x) and not names(x, avoid)})
             if len(lines) < 5:
                 continue
             sub = random.Random(f"{traj_id}:u:{m}:{k}")
@@ -604,6 +638,8 @@ def audit_session(s: dict) -> list[str]:
             others = q["options"]
             if q["input"].strip() in sess.inputs:
                 bad.append(f"{tag}: U input is a call of C")
+        if any(names(o, naming(q["input"])) for o in q["options"]):
+            bad.append(f"{tag}: an option contains the named input")
         if len(set(q["options"])) != 5:
             bad.append(f"{tag}: options not distinct")
         bad += [f"{tag}: option present in C" for o in others if o in c_text or sess.occurs(o)]
