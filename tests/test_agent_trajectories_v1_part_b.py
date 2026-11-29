@@ -168,6 +168,8 @@ def _repo_pool():
         others.append((f"other{k}", _payload(same + own)))
     # Amendment 4: a trajectory that printed the session's own outputs, so every gold has spread 1 like the distractors
     others.append(("mirror", _session()[0]))
+    # and one that repeats other0's outputs, so those lines have spread 2 (class 2) and must never be distractors
+    others.append(("twin", others[0][1]))
     return others
 
 
@@ -196,7 +198,7 @@ def test_generate_follows_the_rules_and_passes_the_audit():
     for q in gen["questions"]:
         assert len(set(q["options"])) == 5
         if q["type"] == "U":
-            assert q["gold"] == "F" and q["source_traj"].startswith("other") and q["input"] not in s.inputs
+            assert q["gold"] == "F" and q["source_traj"].startswith(("other", "twin")) and q["input"] not in s.inputs
             assert all(not s.occurs(o) for o in q["options"]) and q["anchor"] in q["options"]
         else:
             gold = q["options"]["ABCDE".index(q["gold"])]
@@ -232,7 +234,7 @@ def test_audit_catches_a_visible_sd_gold_and_a_present_distractor():
 def test_spread_class_and_unmatched_gold():
     assert [B.spread_class(k) for k in (0, 1, 2, 3, 4, 7, 8)] == [0, 1, 2, 2, 3, 3, 4]
     p, cp = _session()
-    pools = _fake_pools("repo", [("me", p), *_repo_pool()[:-1]])  # no mirror: every gold has spread 0
+    pools = _fake_pools("repo", [("me", p), *[x for x in _repo_pool() if x[0] != "mirror"]])  # no mirror: every gold has spread 0
     sess = B.Session(p)
     sup = B.supplied(sess, B.classify(sess, cp), pools, "repo", "me")
     assert sup == {"SD": {}, "IV": {}}

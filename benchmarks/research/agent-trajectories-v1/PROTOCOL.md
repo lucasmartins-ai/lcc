@@ -565,5 +565,8 @@ chose to match that frequency.
 4. **Supply and draws.** The supply phase, eligibility rule, D rule and pilot rule of Amendment 3 apply unchanged to
    the matched targets. The second pilot's sessions, answers and supply file moved to a private archive.
 5. **Run order.** As in Amendment 3: `none` first; if V3 fails, the run stops and goes back to the owner.
-6. **Review.** The Codex review and its delta pass are spent for this task, so this change was reviewed by a fresh
-   subagent instead, before the third pilot.
+6. **Review.** The owner approved a third Codex review for this delta; a fresh subagent also reviewed it. Fixed:
+   the spread is computed without copying sets, filtered candidates are cached per spread class, and a test fixture
+   now holds class-2 lines that must never be distractors. Not changed: Codex notes that inside a class the gold can
+   still be the most widespread option (3 against 2); that is the residual cue of item 3, and the `none` arm
+   measures it.

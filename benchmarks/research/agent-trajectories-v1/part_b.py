@@ -591,7 +591,12 @@ def spread_class(k: int) -> int:
 
 def spread_of(pools: Pools, repo: str, traj_id: str):
     sp = pools.repo(repo).get("spread", {})
-    return lambda x: len(sp.get(x, set()) - {traj_id})
+    empty: set[str] = set()
+
+    def spread(x: str) -> int:
+        ts = sp.get(x, empty)
+        return len(ts) - (traj_id in ts)
+    return spread
 
 
 def same_input_tiers(pools: Pools, repo: str, traj_id: str, tool: str, inp: str) -> list:
@@ -627,9 +632,14 @@ def supplied(sess: Session, tg: dict, pools: Pools, repo: str, traj_id: str) -> 
     spread = spread_of(pools, repo, traj_id)
 
     def matched(tiers):
+        by_class: dict[int, list] = {}
+
         def tiers_for(gold):
             c = spread_class(spread(gold))
-            return [lambda t=t: [x for x in t() if spread_class(spread(x)) == c] for t in tiers]
+            if c not in by_class:  # one filtered list per class and tier, shared by every gold of that class
+                by_class[c] = [functools.lru_cache(None)(lambda t=t: [x for x in t() if spread_class(spread(x)) == c])
+                               for t in tiers]
+            return by_class[c]
         return tiers_for
     for kind in ("SD", "IV"):
         for i, j in tg[kind]:
