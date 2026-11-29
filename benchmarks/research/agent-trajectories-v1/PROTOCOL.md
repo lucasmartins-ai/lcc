@@ -516,3 +516,34 @@ cues the operator found by reading the generated pilot questions.
     ran here; its other four findings (toolcheck log reset on a cached rerun, an interrupted attempt not counted,
     `build` on an unfinished eligibility file, a result without a call) were fixed.
 21. **Calls so far:** 1 (the V4 toolcheck, passed). Planned: pilot 40, D 620; 139 left for retries under the cap.
+
+### Amendment 3 (2026-11-29, after the first pilot and before any D answer)
+
+The first pilot (41 calls, `PILOT.md`) failed V3 (`none` 0.765 on SD, 0.660 on IV) and V6 (`stashed_0` 0.853 on SD).
+Its distractors came from outputs of other calls, which do not fit the call the question names, so the gold could be
+picked by matching an option to the named input. The owner chose same-input distractors. Those first-pilot answers
+are kept, published in `PILOT.md`, and are not reused.
+
+1. **Same input.** A call's input key is, for `str_replace_editor`, its command and path (relaxed: its path); for
+   `bash`, its command, stripped, with a leading `cd /testbed && ` dropped (other directories stay in the key; no
+   relaxed form); for any other tool, the tool and its whole input (no relaxed form). `view_range` is not part of the
+   key.
+2. **Distractors.** The four distractors of an SD or IV question come only from outputs of calls with the same input
+   key in other trajectories of the same repository, exact key first, then the relaxed key. There is no other tier
+   and no fallback. The rules of Amendment 2 (absent from C, no naming input value, length within √2) still hold.
+3. **Supplied targets.** A target counts only if at least one of its unique lines has four such distractors; the
+   gold is drawn among those lines. H1 and every SD / IV figure now cover supplied targets only, a narrower
+   population than the draft's: outputs of calls that other trajectories of the repository also made.
+4. **Eligibility.** A new `supply` phase recomputes `C'` for every Amendment 2 eligible session and counts supplied
+   SD and IV targets. A session is eligible with at least 3 of each. `draw` refuses an unfinished supply file and
+   checks that its SD counts match the eligibility file's.
+5. **Draws.** The second pilot takes two eligible sessions from each of the first pilot's five repositories, named in
+   the code, with `random.Random(20261115)`; those five stay out of D. D's draw rule is unchanged and sums capped
+   supplied SD counts.
+6. **Pilot run order.** The second pilot runs gates first: `none` (V3), then `stashed_0` (V6), then `full_t` and
+   `stashed_t` only if both pass. If either fails, the run stops and goes back to the owner.
+7. **Review.** A delta Codex review of this change ran before the second pilot. Its findings, all fixed: keep inner
+   whitespace and other `cd` directories in the bash key, key other tools by their whole input, refuse `supply` on an
+   unfinished eligibility file, check both SD and IV counts when merging supply, and refuse to run a session built
+   before this amendment. The first pilot's sessions, stashes, answers and recall logs moved to a private archive, so
+   no first-pilot question or answer can be reused.

@@ -163,7 +163,7 @@ def _repo_pool():
     """Four other trajectories: each runs the session's commands (same input, other output) and three of its own."""
     others = []
     for k in range(4):
-        same = [("bash", _out(f"o{k}x{j}"), {"command": f"cd /testbed && cmd   {j}"}) for j in range(8)]
+        same = [("bash", _out(f"o{k}x{j}"), {"command": f"cd /testbed && cmd {j}"}) for j in range(8)]
         own = [("bash", _out(f"o{k}u{j}"), {"command": f"o{k}-{j}"}) for j in range(3)]
         others.append((f"other{k}", _payload(same + own)))
     return others
@@ -230,9 +230,11 @@ def test_input_key():
     assert B.input_key("str_replace_editor", ed({"command": "view", "path": "/a", "view_range": [1, 9]})) == \
         ("str_replace_editor", "view", "/a")
     assert B.input_key("str_replace_editor", ed({"command": "view", "path": "/a"}), True) == ("str_replace_editor", "/a")
-    assert B.input_key("bash", ed({"command": "cd /testbed &&  python  x.py"})) == ("bash", "python x.py")
+    assert B.input_key("bash", ed({"command": "cd /testbed && python  x.py "})) == ("bash", "python  x.py")
+    assert B.input_key("bash", ed({"command": "cd docs && ls"})) != B.input_key("bash", ed({"command": "cd tests && ls"}))
     assert B.input_key("bash", ed({"command": "python x.py"}), True) is None
-    assert B.input_key("submit", "{}") == ("submit",) and B.input_key("submit", "{}", True) is None
+    assert B.input_key("submit", "{}") == ("submit", "{}") and B.input_key("submit", "{}", True) is None
+    assert B.input_key("find", ed({"q": "a"})) != B.input_key("find", ed({"q": "b"}))
 
 
 def test_targets_without_same_input_supply_are_not_asked():

@@ -272,13 +272,13 @@ def names(s: str, avoid: tuple[str, ...]) -> bool:
     return any(a in s for a in avoid)
 
 
-CD_PREFIX = re.compile(r"^cd \S+ && ")
+CD_PREFIX = re.compile(r"^cd /testbed && ")
 
 
 def input_key(tool: str, inp: str, relaxed: bool = False) -> tuple[str, ...] | None:
     """Amendment 3: which calls have "the same input". str_replace_editor: the same command and path (relaxed: the
-    same path). bash: the same command, whitespace folded and a leading `cd <dir> &&` dropped (no relaxed form).
-    Other tools: the tool itself (no relaxed form)."""
+    same path). bash: the same command, stripped, with a leading `cd /testbed && ` (the checkout root) dropped; other
+    directories stay in the key (no relaxed form). Other tools: the tool and its whole input (no relaxed form)."""
     try:
         d = json.loads(inp)
     except ValueError:
@@ -287,8 +287,8 @@ def input_key(tool: str, inp: str, relaxed: bool = False) -> tuple[str, ...] | N
         path = str(d.get("path"))
         return (tool, path) if relaxed else (tool, str(d.get("command")), path)
     if tool == "bash" and isinstance(d, dict):
-        return None if relaxed else (tool, CD_PREFIX.sub("", " ".join(str(d.get("command", "")).split())))
-    return None if relaxed else (tool,)
+        return None if relaxed else (tool, CD_PREFIX.sub("", str(d.get("command", "")).strip()))
+    return None if relaxed else (tool, inp.strip())
 
 
 def big_enough(text: str) -> bool:
@@ -396,6 +396,8 @@ def phase_supply() -> None:
     distractors. Grouped by repository so the pools load once. Resumes."""
     os.environ.update(ENV)
     pools = Pools()
+    if len(pools.rows) != len(part_a_index()):
+        raise SystemExit("eligibility covers fewer rows than Part A; finish it first")
     out_path = PB / "supply.jsonl"
     done = {r["traj_id"] for r in jsonl(out_path)}
     tmp_stash = PB / "stash-supply"
@@ -422,8 +424,8 @@ def with_supply(rows: list[dict]) -> list[dict]:
         raise SystemExit(f"supply covers {len(need & set(sup))} of {len(need)} eligible rows; finish it first")
     by_id = {r["traj_id"]: r for r in rows}
     for t, x in sup.items():
-        if x["n_sd"] != by_id[t]["n_sd"]:
-            raise SystemExit(f"{t}: supply recomputed a different SD count")
+        if (x["n_sd"], x["n_iv"]) != (by_id[t].get("n_sd"), by_id[t].get("n_iv")):
+            raise SystemExit(f"{t}: supply recomputed different SD / IV counts")
     return [r | {k: sup[r["traj_id"]][k] for k in ("n_sd_s", "n_iv_s")} if r["traj_id"] in sup else r for r in rows]
 
 
@@ -947,6 +949,8 @@ def phase_run(which: str, arms: tuple[str, ...] = ARM_ORDER) -> None:
         raise SystemExit("write and commit the D location receipt before any D answer")
     for t in selected(which):
         s = load_session(t)
+        if "SD_supplied" not in s["targets"]:
+            raise SystemExit(f"{t}: built before Amendment 3; move the old session and answers away and rebuild")
         for arm in arms:
             _ctx, tool, _q, _letters = ARMS[arm]
             prompt = prompt_for(arm, s)
