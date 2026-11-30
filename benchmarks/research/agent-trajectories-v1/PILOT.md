@@ -74,4 +74,22 @@ Per-item 0/1 scores of this run: `results-pilot-2.json`.
 
 **V3 passes** (pooled accuracy 0.278 ≤ 0.35; chance 0.20). SD alone sits at the limit, on 26 items. The "most
 widespread option" rule now scores 0.424 on these 54 items (second pilot: 0.569); the cue left inside a spread class
-is the one Amendment 4 item 3 names. `stashed_0` (V6) has not run. Per-item scores: `results-pilot-3.json`.
+is the one Amendment 4 item 3 names. Per-item scores: `results-pilot-3.json`.
+
+### `stashed_0` (V6)
+
+Calls: 7 (`stashed_0`); 63 of 800 used in all. Answer lines parsed: 68/68.
+
+| Arm | SD | IV | U |
+|---|---|---|---|
+| stashed_0 | 0.654 (26) | 1.000 (28) | 1.000 (14) |
+| none (options only) | 0.346 (26) | 0.214 (28) | — |
+
+**V6 fails** (`stashed_0` scores 0.654 on SD; the limit is 0.35). The stashed context with its pointers lifts SD by
+0.31 over the options alone; 11 SD items are right under `stashed_0` and wrong under `none`.
+
+Diagnostics (local, aggregates only): no gold line occurs verbatim in the rendered `C'` (0/26). A rule that picks
+the option whose identifiers appear most in `C'` scores 2/26, and it explains none of the 11 items above. So the lift
+does not come from copied words; the answerer infers the stashed output from what the visible trajectory does next
+(the files it opens, the edits and the reasoning that follow the call). Under the declared gate, H1 would be
+descriptive.
