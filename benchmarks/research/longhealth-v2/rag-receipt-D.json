@@ -1,0 +1,527 @@
+{
+ "set": "D",
+ "retriever": "MedCPT",
+ "revisions": {
+  "bge-base-en-v1.5": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+  "MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+  "MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465"
+ },
+ "answerable": 720,
+ "span_covered": 679,
+ "span_coverage": 0.9431,
+ "file_covered": 716,
+ "file_coverage": 0.9944,
+ "V7_pass_ge_080": true,
+ "rag_over_C_median": 0.3345,
+ "by_condition": {
+  "ans_early": {
+   "answerable": 360,
+   "span_covered": 335,
+   "file_covered": 357,
+   "span_coverage": 0.9306,
+   "file_coverage": 0.9917
+  },
+  "ans_late": {
+   "answerable": 360,
+   "span_covered": 344,
+   "file_covered": 359,
+   "span_coverage": 0.9556,
+   "file_coverage": 0.9972
+  },
+  "unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "span_coverage": null,
+   "file_coverage": null
+  }
+ },
+ "sessions": {
+  "patient_01__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 52,
+   "rag_tokens": 18538,
+   "C_tokens": 57822,
+   "rag_over_C": 0.3206
+  },
+  "patient_01__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 48,
+   "rag_tokens": 17054,
+   "C_tokens": 55889,
+   "rag_over_C": 0.3051
+  },
+  "patient_01__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 62,
+   "rag_tokens": 22491,
+   "C_tokens": 54753,
+   "rag_over_C": 0.4108
+  },
+  "patient_02__ans_early": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 63,
+   "rag_tokens": 22615,
+   "C_tokens": 56636,
+   "rag_over_C": 0.3993
+  },
+  "patient_02__ans_late": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 55,
+   "rag_tokens": 18981,
+   "C_tokens": 55253,
+   "rag_over_C": 0.3435
+  },
+  "patient_02__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 61,
+   "rag_tokens": 21300,
+   "C_tokens": 53513,
+   "rag_over_C": 0.398
+  },
+  "patient_04__ans_early": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 18,
+   "windows": 63,
+   "rag_tokens": 21942,
+   "C_tokens": 55896,
+   "rag_over_C": 0.3926
+  },
+  "patient_04__ans_late": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 19,
+   "windows": 54,
+   "rag_tokens": 18082,
+   "C_tokens": 55898,
+   "rag_over_C": 0.3235
+  },
+  "patient_04__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 64,
+   "rag_tokens": 22585,
+   "C_tokens": 54428,
+   "rag_over_C": 0.415
+  },
+  "patient_06__ans_early": {
+   "answerable": 20,
+   "span_covered": 17,
+   "file_covered": 19,
+   "windows": 51,
+   "rag_tokens": 17378,
+   "C_tokens": 53836,
+   "rag_over_C": 0.3228
+  },
+  "patient_06__ans_late": {
+   "answerable": 20,
+   "span_covered": 17,
+   "file_covered": 20,
+   "windows": 50,
+   "rag_tokens": 16965,
+   "C_tokens": 54130,
+   "rag_over_C": 0.3134
+  },
+  "patient_06__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 59,
+   "rag_tokens": 20166,
+   "C_tokens": 53959,
+   "rag_over_C": 0.3737
+  },
+  "patient_07__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 51,
+   "rag_tokens": 18190,
+   "C_tokens": 52222,
+   "rag_over_C": 0.3483
+  },
+  "patient_07__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 55,
+   "rag_tokens": 19167,
+   "C_tokens": 53729,
+   "rag_over_C": 0.3567
+  },
+  "patient_07__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 63,
+   "rag_tokens": 22315,
+   "C_tokens": 54691,
+   "rag_over_C": 0.408
+  },
+  "patient_08__ans_early": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 56,
+   "rag_tokens": 19194,
+   "C_tokens": 55462,
+   "rag_over_C": 0.3461
+  },
+  "patient_08__ans_late": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 52,
+   "rag_tokens": 17771,
+   "C_tokens": 52953,
+   "rag_over_C": 0.3356
+  },
+  "patient_08__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 58,
+   "rag_tokens": 19604,
+   "C_tokens": 55695,
+   "rag_over_C": 0.352
+  },
+  "patient_09__ans_early": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 54,
+   "rag_tokens": 19005,
+   "C_tokens": 55047,
+   "rag_over_C": 0.3453
+  },
+  "patient_09__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 48,
+   "rag_tokens": 17590,
+   "C_tokens": 53832,
+   "rag_over_C": 0.3268
+  },
+  "patient_09__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 54,
+   "rag_tokens": 19355,
+   "C_tokens": 54377,
+   "rag_over_C": 0.3559
+  },
+  "patient_10__ans_early": {
+   "answerable": 20,
+   "span_covered": 16,
+   "file_covered": 20,
+   "windows": 57,
+   "rag_tokens": 18763,
+   "C_tokens": 55050,
+   "rag_over_C": 0.3408
+  },
+  "patient_10__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 55,
+   "rag_tokens": 19043,
+   "C_tokens": 53226,
+   "rag_over_C": 0.3578
+  },
+  "patient_10__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 62,
+   "rag_tokens": 22352,
+   "C_tokens": 54205,
+   "rag_over_C": 0.4124
+  },
+  "patient_11__ans_early": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 36,
+   "rag_tokens": 13385,
+   "C_tokens": 56606,
+   "rag_over_C": 0.2365
+  },
+  "patient_11__ans_late": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 37,
+   "rag_tokens": 13523,
+   "C_tokens": 52064,
+   "rag_over_C": 0.2597
+  },
+  "patient_11__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 53,
+   "rag_tokens": 18888,
+   "C_tokens": 56722,
+   "rag_over_C": 0.333
+  },
+  "patient_12__ans_early": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 52,
+   "rag_tokens": 18782,
+   "C_tokens": 56340,
+   "rag_over_C": 0.3334
+  },
+  "patient_12__ans_late": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 46,
+   "rag_tokens": 16857,
+   "C_tokens": 52592,
+   "rag_over_C": 0.3205
+  },
+  "patient_12__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 59,
+   "rag_tokens": 20926,
+   "C_tokens": 54996,
+   "rag_over_C": 0.3805
+  },
+  "patient_13__ans_early": {
+   "answerable": 20,
+   "span_covered": 17,
+   "file_covered": 20,
+   "windows": 48,
+   "rag_tokens": 17041,
+   "C_tokens": 55864,
+   "rag_over_C": 0.305
+  },
+  "patient_13__ans_late": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 46,
+   "rag_tokens": 16082,
+   "C_tokens": 53326,
+   "rag_over_C": 0.3016
+  },
+  "patient_13__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 56,
+   "rag_tokens": 20276,
+   "C_tokens": 54053,
+   "rag_over_C": 0.3751
+  },
+  "patient_14__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 47,
+   "rag_tokens": 16336,
+   "C_tokens": 56419,
+   "rag_over_C": 0.2895
+  },
+  "patient_14__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 48,
+   "rag_tokens": 16683,
+   "C_tokens": 51857,
+   "rag_over_C": 0.3217
+  },
+  "patient_14__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 63,
+   "rag_tokens": 21755,
+   "C_tokens": 55244,
+   "rag_over_C": 0.3938
+  },
+  "patient_15__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 46,
+   "rag_tokens": 16813,
+   "C_tokens": 56521,
+   "rag_over_C": 0.2975
+  },
+  "patient_15__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 45,
+   "rag_tokens": 16564,
+   "C_tokens": 54907,
+   "rag_over_C": 0.3017
+  },
+  "patient_15__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 56,
+   "rag_tokens": 19489,
+   "C_tokens": 53418,
+   "rag_over_C": 0.3648
+  },
+  "patient_16__ans_early": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 39,
+   "rag_tokens": 14200,
+   "C_tokens": 54468,
+   "rag_over_C": 0.2607
+  },
+  "patient_16__ans_late": {
+   "answerable": 20,
+   "span_covered": 18,
+   "file_covered": 20,
+   "windows": 47,
+   "rag_tokens": 17053,
+   "C_tokens": 55325,
+   "rag_over_C": 0.3082
+  },
+  "patient_16__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 60,
+   "rag_tokens": 21583,
+   "C_tokens": 56268,
+   "rag_over_C": 0.3836
+  },
+  "patient_17__ans_early": {
+   "answerable": 20,
+   "span_covered": 17,
+   "file_covered": 20,
+   "windows": 42,
+   "rag_tokens": 15370,
+   "C_tokens": 52833,
+   "rag_over_C": 0.2909
+  },
+  "patient_17__ans_late": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 38,
+   "rag_tokens": 14043,
+   "C_tokens": 54330,
+   "rag_over_C": 0.2585
+  },
+  "patient_17__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 51,
+   "rag_tokens": 17813,
+   "C_tokens": 51961,
+   "rag_over_C": 0.3428
+  },
+  "patient_18__ans_early": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 37,
+   "rag_tokens": 12600,
+   "C_tokens": 57169,
+   "rag_over_C": 0.2204
+  },
+  "patient_18__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 38,
+   "rag_tokens": 13709,
+   "C_tokens": 54256,
+   "rag_over_C": 0.2527
+  },
+  "patient_18__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 46,
+   "rag_tokens": 16261,
+   "C_tokens": 57019,
+   "rag_over_C": 0.2852
+  },
+  "patient_19__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 54,
+   "rag_tokens": 19122,
+   "C_tokens": 53810,
+   "rag_over_C": 0.3554
+  },
+  "patient_19__ans_late": {
+   "answerable": 20,
+   "span_covered": 19,
+   "file_covered": 20,
+   "windows": 52,
+   "rag_tokens": 18496,
+   "C_tokens": 54814,
+   "rag_over_C": 0.3374
+  },
+  "patient_19__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 44,
+   "rag_tokens": 15712,
+   "C_tokens": 54908,
+   "rag_over_C": 0.2862
+  },
+  "patient_20__ans_early": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 37,
+   "rag_tokens": 13289,
+   "C_tokens": 56131,
+   "rag_over_C": 0.2367
+  },
+  "patient_20__ans_late": {
+   "answerable": 20,
+   "span_covered": 20,
+   "file_covered": 20,
+   "windows": 36,
+   "rag_tokens": 12596,
+   "C_tokens": 54780,
+   "rag_over_C": 0.2299
+  },
+  "patient_20__unans": {
+   "answerable": 0,
+   "span_covered": 0,
+   "file_covered": 0,
+   "windows": 50,
+   "rag_tokens": 18257,
+   "C_tokens": 53719,
+   "rag_over_C": 0.3399
+  }
+ }
+}
