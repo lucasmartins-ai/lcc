@@ -37,7 +37,7 @@ V6 (`stashed_0`, stashed context without recall, ≤ 0.35 on SD). Chance is 0.20
 | 2 (Amendment 3) | same input, other trajectories | 0.517 (29) | 0.514 (37) | fail | not run | — |
 | 3 (Amendment 4) | same input and same spread class | 0.346 (26) | 0.214 (28) | pass (0.278) | 0.654 (26) | fail |
 
-All labels in this table are **MEDIÇÃO PONTUAL** (pilots of 5 to 7 sessions). In pilot 1, `full_t` scored 1.000 on
+All labels in this table are **MEDIÇÃO PONTUAL** (pilots of 7 to 10 sessions). In pilot 1, `full_t` scored 1.000 on
 SD and `stashed_t` 0.882; those arms were not run in later pilots.
 
 ### What each amendment fixed
