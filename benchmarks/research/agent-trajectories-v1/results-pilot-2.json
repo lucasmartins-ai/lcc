@@ -1,0 +1,538 @@
+{
+ "set": "pilot-2",
+ "amendment": 3,
+ "arms_run": [
+  "none"
+ ],
+ "calls_used": 49,
+ "items": [
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 1,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 2,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 3,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 5,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 7,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 8,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 9,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.lm_rewrite__azwlwsyj.3qdud4nz",
+   "qno": 10,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 1,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 2,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 3,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 4,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 5,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 6,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 7,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 10,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 11,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "PyCQA__flake8.cf1542ce.combine_file__5rjsdkp6.j2lokqk2",
+   "qno": 12,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 1,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 2,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 3,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 5,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 7,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 8,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 9,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__e7h34m4y.j2lokqk2",
+   "qno": 10,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 1,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 2,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 3,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 4,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 5,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 6,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 7,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "facelessuser__soupsieve.a8080d97.combine_file__9qf258xz.j2lokqk2",
+   "qno": 8,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 1,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 2,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 3,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 4,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 5,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 6,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 7,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 8,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 9,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.lm_rewrite__816o9kky.40o1rcbf",
+   "qno": 12,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 1,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 2,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 3,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 4,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 5,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 7,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "pallets__jinja.ada0a9a6.func_pm_remove_loop__1orj9732.8qa84d2e",
+   "qno": 8,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
+   "qno": 1,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
+   "qno": 2,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
+   "qno": 3,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
+   "qno": 5,
+   "arm": "none",
+   "type": "SD",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
+   "qno": 6,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__gte8bpt6.3qdud4nz",
+   "qno": 7,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 2,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 3,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 4,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 5,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 7,
+   "arm": "none",
+   "type": "IV",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 8,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 9,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 10,
+   "arm": "none",
+   "type": "SD",
+   "correct": 0,
+   "parsed": 1
+  },
+  {
+   "traj_id": "python-trio__trio.cfbbe2c1.lm_rewrite__auc2kn82.3qdud4nz",
+   "qno": 11,
+   "arm": "none",
+   "type": "IV",
+   "correct": 1,
+   "parsed": 1
+  }
+ ]
+}
