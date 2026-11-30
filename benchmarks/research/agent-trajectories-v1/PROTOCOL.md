@@ -599,3 +599,9 @@ after the call. The owner chose to run D anyway, with H1 descriptive.
   - `tests/test_agent_trajectories_v1_part_b.py` `a881ac1388eb1516c1da9e5788b21fc4142e263235770da948bb20a9827badd3`
 - Green test log: `freeze-part-b-tests.log` (Part A and Part B tests, 60 passed).
 - Calls used before D: 63 of 800.
+
+### Stop (2026-11-30, after 2 D answers)
+
+The owner stopped the study before D ran: "Parar e relatar". The D run was halted after the first session's `full_t`
+and `stashed_t` answers (2 calls, 65 of 800 in all); those answers are not scored. `RESULTS.md` reports Part A and
+the three pilots, and H1 has no verdict.

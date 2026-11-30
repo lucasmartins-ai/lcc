@@ -1,0 +1,350 @@
+{
+ "study": "agent-trajectories-v1",
+ "status": "stopped after the Part B pilots by owner decision (2026-11-30); D not run",
+ "lcc_pin": "ff1e7d5af87a7e5d09c7a6e2ab140b217876c48e",
+ "part_a": {
+  "rows": 24100,
+  "with_tool_calls": 9116,
+  "modes": {
+   "lossless": {
+    "all": {
+     "sessions": 24100,
+     "errors": 0,
+     "a1": 0,
+     "a1_normalized_results": 0,
+     "a2": 0,
+     "a3": 0,
+     "a4": 0,
+     "lcc_verify": 0,
+     "changed_any": 4985,
+     "changed_results": 22169,
+     "dropped_calls": 0,
+     "dropped_messages": 0,
+     "a5": {
+      "pooled": 0.0064,
+      "ci95": [
+       0.0052,
+       0.0075
+      ],
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.0073,
+      "sessions": 24100,
+      "repositories": 129
+     },
+     "bound_if_zero": {
+      "sessions": 0.000124,
+      "repositories": 0.022955,
+      "R": 129
+     }
+    },
+    "tool_calls": {
+     "sessions": 9116,
+     "errors": 0,
+     "a1": 0,
+     "a1_normalized_results": 0,
+     "a2": 0,
+     "a3": 0,
+     "a4": 0,
+     "lcc_verify": 0,
+     "changed_any": 4985,
+     "changed_results": 22169,
+     "dropped_calls": 0,
+     "dropped_messages": 0,
+     "a5": {
+      "pooled": 0.0179,
+      "ci95": [
+       0.0155,
+       0.0202
+      ],
+      "median": 0.0,
+      "p10": -0.0004,
+      "p90": 0.0292,
+      "sessions": 9116,
+      "repositories": 128
+     },
+     "bound_if_zero": {
+      "sessions": 0.000329,
+      "repositories": 0.023132,
+      "R": 128
+     }
+    }
+   },
+   "stashed": {
+    "all": {
+     "sessions": 24100,
+     "errors": 0,
+     "a1": 0,
+     "a1_normalized_results": 0,
+     "a2": 0,
+     "a3": 0,
+     "a4": 0,
+     "lcc_verify": 0,
+     "changed_any": 5916,
+     "changed_results": 32595,
+     "dropped_calls": 0,
+     "dropped_messages": 0,
+     "a5": {
+      "pooled": 0.0583,
+      "ci95": [
+       0.0469,
+       0.07
+      ],
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.184,
+      "sessions": 24100,
+      "repositories": 129
+     },
+     "bound_if_zero": {
+      "sessions": 0.000124,
+      "repositories": 0.022955,
+      "R": 129
+     }
+    },
+    "tool_calls": {
+     "sessions": 9116,
+     "errors": 0,
+     "a1": 0,
+     "a1_normalized_results": 0,
+     "a2": 0,
+     "a3": 0,
+     "a4": 0,
+     "lcc_verify": 0,
+     "changed_any": 5916,
+     "changed_results": 32595,
+     "dropped_calls": 0,
+     "dropped_messages": 0,
+     "a5": {
+      "pooled": 0.1644,
+      "ci95": [
+       0.14,
+       0.1907
+      ],
+      "median": 0.0155,
+      "p10": 0.0,
+      "p90": 0.3306,
+      "sessions": 9116,
+      "repositories": 128
+     },
+     "bound_if_zero": {
+      "sessions": 0.000329,
+      "repositories": 0.023132,
+      "R": 128
+     }
+    }
+   },
+   "auto": {
+    "all": {
+     "sessions": 24100,
+     "errors": 0,
+     "a1": 0,
+     "a1_normalized_results": 0,
+     "a2": 0,
+     "a3": 0,
+     "a4": 2009,
+     "lcc_verify": 0,
+     "changed_any": 2948,
+     "changed_results": 6625,
+     "dropped_calls": 223,
+     "dropped_messages": 353,
+     "a5": {
+      "pooled": 0.0029,
+      "ci95": [
+       0.0021,
+       0.0039
+      ],
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.0017,
+      "sessions": 24100,
+      "repositories": 129
+     },
+     "bound_if_zero": {
+      "sessions": 0.000124,
+      "repositories": 0.022955,
+      "R": 129
+     }
+    },
+    "tool_calls": {
+     "sessions": 9116,
+     "errors": 0,
+     "a1": 0,
+     "a1_normalized_results": 0,
+     "a2": 0,
+     "a3": 0,
+     "a4": 2009,
+     "lcc_verify": 0,
+     "changed_any": 2948,
+     "changed_results": 6625,
+     "dropped_calls": 223,
+     "dropped_messages": 353,
+     "a5": {
+      "pooled": 0.0083,
+      "ci95": [
+       0.0064,
+       0.0105
+      ],
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.0192,
+      "sessions": 9116,
+      "repositories": 128
+     },
+     "bound_if_zero": {
+      "sessions": 0.000329,
+      "repositories": 0.023132,
+      "R": 128
+     }
+    }
+   }
+  }
+ },
+ "part_b": {
+  "answerer": "Claude Sonnet 5.5, medium effort, claude -p",
+  "pilots": {
+   "pilot-1": {
+    "amendment": 2,
+    "per_arm": {
+     "full_t/IV": {
+      "correct": 50,
+      "n": 50,
+      "acc": 1.0
+     },
+     "full_t/SD": {
+      "correct": 34,
+      "n": 34,
+      "acc": 1.0
+     },
+     "full_t/U": {
+      "correct": 20,
+      "n": 20,
+      "acc": 1.0
+     },
+     "none/IV": {
+      "correct": 33,
+      "n": 50,
+      "acc": 0.66
+     },
+     "none/SD": {
+      "correct": 26,
+      "n": 34,
+      "acc": 0.765
+     },
+     "stashed_0/IV": {
+      "correct": 50,
+      "n": 50,
+      "acc": 1.0
+     },
+     "stashed_0/SD": {
+      "correct": 29,
+      "n": 34,
+      "acc": 0.853
+     },
+     "stashed_0/U": {
+      "correct": 20,
+      "n": 20,
+      "acc": 1.0
+     },
+     "stashed_t/IV": {
+      "correct": 50,
+      "n": 50,
+      "acc": 1.0
+     },
+     "stashed_t/SD": {
+      "correct": 30,
+      "n": 34,
+      "acc": 0.882
+     },
+     "stashed_t/U": {
+      "correct": 20,
+      "n": 20,
+      "acc": 1.0
+     }
+    },
+    "V3": "fail",
+    "V6": "fail"
+   },
+   "pilot-2": {
+    "amendment": 3,
+    "per_arm": {
+     "none/IV": {
+      "correct": 19,
+      "n": 37,
+      "acc": 0.514
+     },
+     "none/SD": {
+      "correct": 15,
+      "n": 29,
+      "acc": 0.517
+     }
+    },
+    "V3": "fail",
+    "V6": "not run"
+   },
+   "pilot-3": {
+    "amendment": 4,
+    "per_arm": {
+     "none/IV": {
+      "correct": 6,
+      "n": 28,
+      "acc": 0.214
+     },
+     "none/SD": {
+      "correct": 9,
+      "n": 26,
+      "acc": 0.346
+     },
+     "stashed_0/IV": {
+      "correct": 28,
+      "n": 28,
+      "acc": 1.0
+     },
+     "stashed_0/SD": {
+      "correct": 17,
+      "n": 26,
+      "acc": 0.654
+     },
+     "stashed_0/U": {
+      "correct": 14,
+      "n": 14,
+      "acc": 1.0
+     }
+    },
+    "V3": "pass",
+    "V6": "fail"
+   }
+  },
+  "pilot_3_diagnostics": {
+   "sd_items": 26,
+   "gold_line_verbatim_in_C_prime": 0,
+   "word_overlap_rule_correct": 2,
+   "right_under_stashed_0_wrong_under_none": 11,
+   "explained_by_word_overlap_rule": 0
+  },
+  "eligibility_under_amendment_4": {
+   "sessions": 163,
+   "repositories": 44
+  },
+  "D_planned": {
+   "sessions": 63,
+   "repositories": 40,
+   "sd_questions": 244,
+   "power_on_sd": 0.351,
+   "answers_run": 2,
+   "scored": false
+  },
+  "H1": "no verdict: V6 failed in the pilot and D was not run",
+  "calls_used": 65,
+  "call_cap": 800
+ },
+ "gate_claim": {
+  "part_a_zero_violations_lossless_stashed": "PASS",
+  "part_a_reduction": "PASS",
+  "part_a_auto_a4_2009": "DOWNGRADE: single run count",
+  "pilot_3_stashed_0_sd": "DOWNGRADE: single pilot measurement",
+  "pilot_3_none_pooled": "BLOCK: reported as a pilot measurement, INFERIDO as a property of the generator",
+  "inferred_from_trajectory": "BLOCK: hypothesis, INFERIDO",
+  "repository_upper_bound": "inference by construction (assumes repositories fail independently)"
+ }
+}
