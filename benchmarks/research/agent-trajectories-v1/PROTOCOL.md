@@ -570,3 +570,32 @@ chose to match that frequency.
    now holds class-2 lines that must never be distractors. Not changed: Codex notes that inside a class the gold can
    still be the most widespread option (3 against 2); that is the residual cue of item 3, and the `none` arm
    measures it.
+
+### Amendment 5 (2026-11-30, after the third pilot's `none` and `stashed_0` arms and before any D answer)
+
+The third pilot's `stashed_0` arm (7 calls) scored 0.654 on SD, so V6 fails (limit 0.35); `none` scored 0.278 on SD
+and IV together, so V3 passes. No gold line occurs verbatim in the rendered `C'`, and a word-overlap rule explains
+none of the gap over `none` (PILOT.md). The answerer infers a stashed output from what the visible trajectory does
+after the call. The owner chose to run D anyway, with H1 descriptive.
+
+1. **Verdict.** V6 is a pilot failure that no further amendment addresses. H1 gets no PASS or FAIL: `RESULTS.md`
+   reports the `stashed_t − full_t` contrast on SD with its CI and the declared margin beside it, labelled
+   descriptive. The other gates (V1, V2, V3, V4, V5, and V6 measured again on D) are reported as measured; any that
+   fails on D is named as well.
+2. **D unchanged.** D is the draw already computed under Amendments 3 and 4: 63 sessions in 40 repositories, cap 2
+   per repository, 244 SD questions planned, computed power 0.351, walk exhausted. All four arms run, session-major,
+   in the declared order.
+3. **No new tuning.** The generator, the texts and the scoring are those of the third pilot; the freeze below holds
+   them.
+
+### Part B freeze (2026-11-30, before any D answer)
+
+- LCC pin: `ff1e7d5af87a7e5d09c7a6e2ab140b217876c48e`, detached worktree, 0 changed files; Python 3.14.3.
+- Data and repository rule: as in the Part A freeze; `trajectories.py` is unchanged
+  (`da7bba0afdd6c97b755350b1ae6959b46178c49df9dd8106b6bd52393b6af733`).
+- sha256 of the Part B files (Q-T and Q-N are constants inside `part_b.py`):
+  - `part_b.py` `f16c5936388a36eb45c8896ccc0d552b53da57ea17df27f00d45a281bb35cfa7`
+  - `benchmarks/research/longhealth-v1/recall_shim.py` `110c8416760fcbd5c51afc7f2a27723898afef7f60d8799bfcb92c3601604443`
+  - `tests/test_agent_trajectories_v1_part_b.py` `a881ac1388eb1516c1da9e5788b21fc4142e263235770da948bb20a9827badd3`
+- Green test log: `freeze-part-b-tests.log` (Part A and Part B tests, 60 passed).
+- Calls used before D: 63 of 800.
