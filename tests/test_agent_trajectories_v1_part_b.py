@@ -207,7 +207,7 @@ def test_generate_follows_the_rules_and_passes_the_audit():
             assert {B.spread_class(sp(o)) for o in q["options"]} == {1}  # Amendment 4: same spread class
             assert all(not s.occurs(o) for o in q["options"] if o != gold)
             j = int(json.loads(q["input"])["command"].split()[-1])
-            assert all(o.startswith(f"o") and f"x{j} line" in o for o in q["options"] if o != gold)  # same input
+            assert all(o.startswith("o") and f"x{j} line" in o for o in q["options"] if o != gold)  # same input
             lens = [len(o) for o in q["options"]]
             assert max(lens) <= 2 * min(lens)  # no option is outside half-to-double of another
     sess = {"traj_id": "me", "repo": "repo", "C": p, "Cp": cp, **gen}

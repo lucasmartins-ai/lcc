@@ -218,6 +218,23 @@ def test_upper_bound_and_pooled_ci():
 
 
 # --- end to end with lcc (the pin on PYTHONPATH when run for the freeze) -----------------------------------------
+@pytest.fixture
+def word_tokens(monkeypatch):
+    """A5 refuses approximate counts, and an exact one needs tiktoken's encoding cached offline, which CI lacks
+    (lcc never downloads it). No test below asserts an A5 value, so A5 counts words here."""
+    monkeypatch.setattr(A, "_tok", lambda text: len(text.split()))
+
+
+def test_a5_refuses_an_approximate_count(monkeypatch):
+    from lcc.token_budget import counters
+
+    exact_or_not = counters.count_tokens
+    monkeypatch.setattr(counters, "count_tokens", lambda text, model=None: exact_or_not(text, model, allow_exact=False))
+    with pytest.raises(SystemExit, match="not exact"):
+        A._tok.__wrapped__("x")  # past the lru_cache
+
+
+@pytest.mark.usefixtures("word_tokens")
 @pytest.mark.parametrize("mode", ["lossless", "stashed", "auto"])
 def test_run_mode_on_a_synthetic_session(tmp_path, monkeypatch, mode):
     for k, v in A.ENV.items():
@@ -239,6 +256,7 @@ def test_run_mode_on_a_synthetic_session(tmp_path, monkeypatch, mode):
     assert not (tmp_path / mode).exists()  # the stash is deleted after its checks
 
 
+@pytest.mark.usefixtures("word_tokens")
 def test_summarize_counts_a3_and_refuses_same_seed(tmp_path, monkeypatch):
     for k, v in A.ENV.items():
         monkeypatch.setenv(k, v)
