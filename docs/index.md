@@ -45,10 +45,13 @@ MCP (Claude Code, Cursor, Claude Desktop):
 - [Claude Code plugin](CLAUDE_CODE.md): verbatim `/compact` instead of a lossy summary
 - [Compacting earlier](COMPACT_EARLIER.md): see the context fill and compact at 30–40 % in Claude Code, Codex, Gemini CLI, Aider, OpenCode, Cline and Cursor
 - [Tool-call mode](TOOL_CALLS.md): compacting agent transcripts
+- [Cache alignment](CACHE_ALIGNMENT.md): compacting without paying more in cache invalidation than the cut saves
 - [Handoff](HANDOFF.md): `lcc handoff` writes what the next agent needs, from any agent tool
+- [Aider](AIDER.md) and [Gemini CLI](GEMINI_CLI.md) histories as input (the Gemini CLI reader is on `main` and ships in the next release)
 - [Specialist v3](SPECIALIST.md): offline block ranker for structured transcripts
+- [Evidence](EVIDENCE.md): what has been measured, and how far it goes
 - [Real-session benchmarks](REAL_SESSION_BENCHMARKS.md): what each mode removed on real agent sessions
-- [MCP server](MCP.md): the six tools
+- [MCP server](MCP.md): the seven tools
 - [ChatGPT plugin](CHATGPT_PLUGIN.md) and [privacy policy](PRIVACY_POLICY.md)
 - [Architecture](architecture.md) and [roadmap](roadmap.md)
 - [Edge cases](EDGE_CASES.md): hostile input and compaction corner cases, and the tests that pin them
