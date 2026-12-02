@@ -23,9 +23,14 @@ claude plugin marketplace add lucasmartins-ai/lcc
 claude plugin install lcc@lcc
 ```
 
-Requirements: Claude Code **2.1.274 or newer** (function hooks), the `lcc` CLI on `PATH`
-(the plugin's `.mcp.json` starts `lcc mcp`), and a TypeSafe API key only for `provider: jev`
+Requirements: Claude Code **2.1.274 or newer** (function hooks), the `lcc` CLI on the `PATH`
+Claude Code is launched with (the plugin's `.mcp.json` starts `lcc mcp`; a desktop launcher can
+have a shorter `PATH` than your shell), and a TypeSafe API key only for `provider: jev`
 (`auto`/`specialist-v3`, `laya` and `rules` need none).
+
+`lcc setup --apply` then writes the settings a plugin cannot set for itself: compaction at
+40 % of the window, removed outputs stashed, recall hints and the handoff offer
+([guide](../../../docs/CLAUDE_CODE.md#one-command-lcc-setup)).
 
 For local development against a checkout:
 
@@ -35,16 +40,17 @@ CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude --plugin-dir plugins/claude-code
 
 ## What runs, and when
 
-The plugin registers one function hook and two classic hooks:
+The plugin registers one function hook and three classic hooks:
 
 | Event | What it does |
 | :--- | :--- |
 | `session.compact` | Sends the transcript to `compact_transcript`, replaces the conversation with the compacted one when the pass was judged and removed something, otherwise calls `next(event)` so Claude Code's own summary runs |
-| `PreCompact` (classic) | Prints the session objective, edited/read files and the last tool error, asking the built-in summary to keep them verbatim (`scripts/lcc-pin.mjs precompact`); blocks the summary for an idle-stash compaction |
+| `PreCompact` (classic) | Prints the session objective, edited/read files and the last tool error, asking the built-in summary to keep them verbatim (`scripts/lcc-pin.mjs precompact`); blocks the summary for an idle-stash compaction, and for an early auto-compaction with too little tool output to stash |
 | `SessionStart`, matcher `compact` (classic) | Re-pins the same facts after the summary (`scripts/lcc-pin.mjs sessionstart`) |
+| `SessionStart`, matcher `startup` (classic) | Runs `lcc --version` and shows one line when it does not run, or when its major.minor differs from the plugin's (`scripts/lcc-pin.mjs startup`). Silent when both agree, and when the `server` option names another server |
 | `turn.complete`, `session.start` | Only with `idleStash: true` (off by default): record the last turn's time / run the idle stash on a session resumed after the cache expired (see "Idle stash" below) |
 
-The two classic hooks need neither the function-hook flag nor a key: without the flag they are
+The classic hooks need neither the function-hook flag nor a key: without the flag they are
 the whole plugin, and the built-in summary keeps paths, identifiers and the last error verbatim.
 
 Every outcome is reported in one toast and one log line, and each per-call decision is in
@@ -102,10 +108,17 @@ paths, never sent anywhere), and `scripts/statusline.mjs` shows it in the Claude
 statusline:
 
 ```text
-lcc: -40.6k tokens (2 passes) · 23 stashed · cache read 92%
+lcc: -40.6k tokens (2 passes) · 23 stashed · cache read 92% · ctx 41% of 200k · /compact suggested
 ```
 
-Setup and the ledger format: [`docs/CLAUDE_CODE.md`](../../../docs/CLAUDE_CODE.md#receipt-ledger-and-statusline).
+The `ctx` part shows how full the context window is and suggests `/compact` from 30 %
+(`LCC_SUGGEST_COMPACT_AT`, `0` = off). To have Claude Code compact on its own at 40 %, set
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40` in the `env` of `~/.claude/settings.json`. When less than
+25 % of the context is tool output lcc could stash, the `PreCompact` hook blocks that early
+compaction (below 75 % of the window only), so it does not become a lossy summary while
+there is room. Claude Code retries next turn.
+
+Setup, the ledger format and earlier compaction: [`docs/CLAUDE_CODE.md`](../../../docs/CLAUDE_CODE.md#receipt-ledger-and-statusline).
 
 ## Fallback is the default when anything is off
 
@@ -120,6 +133,22 @@ The hook stands down — and Claude Code compacts the way it always did — when
 - the MCP call fails for any reason.
 
 It also skips `precompute` invocations, which install nothing.
+
+## Codex
+
+Codex installs this same plugin folder and serves its MCP tools (`lcc mcp`); the hooks above
+are Claude Code's and do not run there. Codex parses a hooks file with a strict schema that
+allows only `description` and `hooks`, so it rejects `hooks/hooks.json` (its `modules` key
+belongs to Claude Code) with the error "unknown field modules" and drops the whole file. Its default is
+to read `hooks/hooks.json`; a `hooks` entry in `.codex-plugin/plugin.json` replaces that
+default. The plugin ships that manifest with `"hooks": {}`, so Codex loads no hooks and prints no
+warning, and Claude Code, which does not read `.codex-plugin/`, still gets `hooks/hooks.json`
+untouched. `lcc-pin.mjs` reads a Claude Code transcript, which a Codex rollout is not, so
+pointing Codex at the two classic hooks would only add trust prompts for no output.
+
+On a release, bump `version` in `.codex-plugin/plugin.json` together with
+`.claude-plugin/plugin.json`; `test/plugin-manifests.test.mjs` fails when they differ, or when
+a file Codex would read carries a key its schema rejects.
 
 ## Limitations, stated plainly
 

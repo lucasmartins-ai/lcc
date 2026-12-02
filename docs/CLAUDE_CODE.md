@@ -33,17 +33,61 @@ Against a checkout, without installing:
 CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 claude --plugin-dir plugins/claude-code
 ```
 
+## One command: `lcc setup`
+
+Installed like that, the plugin waits for Claude Code's own threshold, drops what its ranker
+marks spent, and gives no hint. `lcc setup` writes the settings that make it run on its own.
+A plugin cannot set any of them for itself, so they go in `~/.claude/settings.json` (under
+`CLAUDE_CONFIG_DIR` when that is set; `--settings` names another file):
+
+```bash
+lcc setup            # lists what it would change, writes nothing
+lcc setup --apply    # writes; the original stays at settings.json.before-lcc-setup
+```
+
+| It sets | Effect |
+| :--- | :--- |
+| `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, only with `--compact-at N` | Claude Code compacts on its own at N % of the auto-compact window. Without the option nothing is written. See [the 150k floor](#compacting-earlier-has-a-floor) |
+| `env.CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` = `1` | the plugin answers Claude Code's compactions verbatim |
+| plugin options `provider: rules`, `rulesMode: stashed` | every output a pass removes goes to the local stash, one `recall` away |
+| `permissions.allow` | `mcp__plugin_lcc_lcc__compact_transcript` and `mcp__plugin_lcc_lcc__recall` |
+| `UserPromptSubmit` hook `lcc hint --hook` | [recall hints](#recall-hints-opt-in) on each prompt |
+| `SessionStart` hook `lcc handoff --hook` (matcher `startup`) | a new session is told in one line that an earlier session of the directory exists ([HANDOFF.md](HANDOFF.md#the-next-session-is-offered-the-previous-one)) |
+
+- It only adds or sets these keys. Every other setting, hook and permission stays, and a section
+  of an unexpected type stops the run instead of being replaced.
+- A second run prints `already set up`. To undo, restore `settings.json.before-lcc-setup`.
+- It refuses to write when the file changed between its read and its write.
+- <a id="compacting-earlier-has-a-floor"></a>**Compacting earlier has a floor: 150k tokens.**
+  The window is `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (the settings file's `env`, then the
+  environment), else 200k. A session's fixed load (memory files, tools, MCP and skill listings)
+  can reach ~110k tokens per request. A threshold near it makes Claude Code compact again right
+  after each compaction: 40 % of a 300k window (120k) compacted 8 times in 10 minutes and
+  Claude Code reported `Autocompact is thrashing`. So `--compact-at` is refused when N % of the
+  window is under 150k (on a 200k window, anything under 75; on 300k, under 50; on 1M, under
+  15), and an override already in the file that is under 150k is removed (listed first, written
+  only with `--apply`). An override that is not a number is left alone. setup cannot see the
+  model, so on a 1M-token model set `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (for example to
+  `1000000`) first, or it judges against 200k.
+- A stashed pass that removes less than `minReductionRatio` (25 %) still falls back to Claude
+  Code's summary; the [early-compaction guard](#receipt-ledger-and-statusline) blocks that
+  summary while the window has room.
+- The plugin options are written where Claude Code 2.1.322 keeps them
+  (`pluginConfigs["lcc@lcc"].options`). The statusline, the ledger and the idle stash are not
+  touched: set those yourself.
+
 ## Layout
 
 | Path | What it is |
 | :--- | :--- |
 | `.claude-plugin/marketplace.json` | the marketplace this repository hosts (name `lcc`) |
 | `plugins/claude-code/.claude-plugin/plugin.json` | the plugin manifest and its configurable options |
+| `plugins/claude-code/.codex-plugin/plugin.json` | Codex's manifest: same name and version, `"hooks": {}` so Codex skips `hooks/hooks.json` (see the hooks README) |
 | `plugins/claude-code/.mcp.json` | starts the plugin's own `lcc mcp` server |
-| `plugins/claude-code/hooks/hooks.json` | registers the hook module and the two classic hooks |
+| `plugins/claude-code/hooks/hooks.json` | registers the hook module and the classic hooks |
 | `plugins/claude-code/hooks/lcc-compact.mjs` | the adapter: `session.compact` → `compact_transcript` → messages |
 | `plugins/claude-code/hooks/map.mjs` | the pure mapping helpers, unit-tested on their own |
-| `plugins/claude-code/scripts/lcc-pin.mjs` | the classic-hook fallback: `PreCompact` instructions and `SessionStart` (`compact`) re-pin |
+| `plugins/claude-code/scripts/lcc-pin.mjs` | the classic hooks: `PreCompact` instructions, `SessionStart` (`compact`) re-pin and the `SessionStart` (`startup`) server check |
 | `plugins/claude-code/hooks/README.md` | operator guide: what runs, what falls back, what is limited |
 
 The hook is plain ESM with no build step and no dependencies: the Python package does the
@@ -130,16 +174,128 @@ on stdin. Add it to `~/.claude/settings.json` with the plugin's path on your mac
 { "statusLine": { "type": "command", "command": "node /path/to/plugins/claude-code/scripts/statusline.mjs" } }
 ```
 
-It prints the tokens this session's passes removed, the outputs stashed, and the cache-read
-share of the last request (from Claude Code's `context_window.current_usage`, when present):
+It prints the tokens this session's passes removed, the outputs stashed, the cache-read
+share of the last request (from Claude Code's `context_window.current_usage`, when present),
+and how full the context window is (`context_window.used_percentage`, floored, with the window
+size):
 
 ```text
-lcc: -40.6k tokens (2 passes) · 23 stashed · cache read 92%
+lcc: -40.6k tokens (2 passes) · 23 stashed · cache read 92% · ctx 41% of 200k · /compact suggested
 ```
 
 `lcc: no pass this session` before the first applied pass; `lcc: ledger off` when there is no
-ledger file. Generated from the fixture ledger in `test/fixtures/ledger.jsonl`
-(`node test/statusline.test.mjs`).
+ledger file. The `ctx` part needs no ledger. Claude Code sends no percentage early in a session
+and right after `/compact`, and then the part is left out. Generated from the fixture ledger
+in `test/fixtures/ledger.jsonl` (`node test/statusline.test.mjs`).
+
+**Compacting earlier.** `/compact suggested` appears once the context is 30 % full. Set
+`LCC_SUGGEST_COMPACT_AT` to another percentage, or to `0` to turn the hint off. The
+statusline only suggests: nothing it runs compacts the session. To have Claude Code compact
+on its own earlier, run [`lcc setup --apply --compact-at N`](#one-command-lcc-setup) or add
+this to `~/.claude/settings.json` (a plugin cannot set it for you), here for a 1M window:
+
+```json
+{ "env": { "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "40", "LCC_SUGGEST_COMPACT_AT": "30" } }
+```
+
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is a Claude Code setting. It takes 1–100, applies to
+subagents too, and can only lower the default threshold. Its percentage is of the
+auto-compact window, so on a 1M-token model 40 % is roughly 400k tokens. **Keep it at 150k
+tokens or more.** On a 200k window that means 75 or more (40 % is 80k), and on a 300k
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, 50 or more. Under that, a session whose fixed load is
+~110k compacts again right after each compaction ([the floor](#compacting-earlier-has-a-floor)).
+The replay below assumed a 200k window and did not model a fixed load, so its 30–40 % does
+not carry over to small windows. That compaction goes
+through this plugin like any other: verbatim when the pass clears `minReductionRatio`,
+Claude Code's own summary (with the `PreCompact` pin) otherwise. Earlier compaction is not
+free. On a warm cache, the first request after a compaction writes the new prefix at the
+cache-write price. A replay of 196 of the maintainer's long Claude Code sessions estimated the
+input cost with a model. That is one corpus and one run, not a measured bill, and output
+tokens are not counted. Compared with Claude Code's summary at its own threshold, the estimates
+at 40 % were:
+
+- the built-in summary's input cost was 29 % lower, the lowest of 30, 40 and 60 %;
+- lcc's verbatim pass is estimated at 9 % lower, assuming a pass removes 25 % of the
+  context. The pass itself was not replayed.
+
+At 40 % and above, verbatim compaction keeps more context than a summary, so it costs more
+input at the same threshold. What it buys is the exact text. Details:
+[Threshold replay](../benchmarks/research/THRESHOLD_REPLAY.md). The
+same rule for Codex, Gemini CLI, Aider, OpenCode, Cline and Cursor:
+[Compacting earlier](COMPACT_EARLIER.md).
+
+**Early compaction is guarded.** An early compaction that reaches `PreCompact` is about to be
+Claude Code's own summary. When less than 25 % of the context is tool output that lcc could
+stash verbatim (a chat-heavy session), that summary would lose detail while the window still
+has room. So `PreCompact` blocks it, and Claude Code tries again on the next turn. The guard
+blocks only when all of these hold:
+
+- `trigger` is `auto` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is below 75. A manual `/compact`
+  always runs.
+- The context is under 75 % of the window. This counts the last request's usage plus the bytes
+  the transcript gained since. A PDF or a local error since that request stands the guard down.
+  The hook cannot read the model's window, so it uses the smaller of
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and the most it can prove: 200k (every Claude model), or
+  the largest request that succeeded. Until a session has a request over 200k, the guard
+  blocks only under 150k.
+- Tool results, outside the first message and the newest 6, make up less than 25 % of it.
+
+Claude Code compacts on its own about 33k tokens under the window, and a block during overflow
+recovery fails the request. The 75 % ceiling keeps the guard well under both. Measured on
+Claude Code 2.1.309: a blocking `PreCompact` ran on each of 4 turns at a forced 1 % threshold,
+and every turn succeeded, with cache reads unchanged. Turn the guard off by unsetting
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`.
+
+The guard does not prevent a threshold that is too low. It defers a compaction only while
+little tool output is removable, and Claude Code asks again every turn, so at a threshold under
+a session's fixed load it either blocks every turn up to the 75 % ceiling or lets the summary
+through and the context refills at once. On 2026-11-11 (Claude Code 2.1.321, 40 % of a 300k
+window, `cc-plugin-sec-default` skipping the plugin's `session.compact` hook) a session
+compacted 8 times in 10 minutes. Replaying its transcript, the guard stood down at 9 of 12
+auto-compactions: it counted `prompt_snapshot` records (fixed since) as context. At the other
+3 it would have blocked. Claude Code records no `PreCompact` output for an auto-compaction, so
+whether it ran there is not known. The fix is the threshold: see
+[the floor](#compacting-earlier-has-a-floor).
+
+## Recall hints (opt-in)
+
+A stashed output is only useful if the agent asks for it back, and agents often don't: in the
+LongHealth v1 pilot, `stashed` lost 0.40 of accuracy on questions whose answer had been
+stashed, because the model rarely called `recall`. `lcc hint` is a deterministic nudge. When
+your new prompt names something that sits in a stashed output (an identifier, a path, a test
+id, a date, a name), the agent gets one line before it answers:
+
+```text
+lcc hint: your prompt names a stashed output (test_refund_77): "pytest output: FAILED tests/test_api.py::test_refund_77" · lcc recall 3ba2ab04a8dc
+```
+
+`lcc setup --apply` turns it on, or add the `UserPromptSubmit` hook to `~/.claude/settings.json`
+yourself:
+
+```json
+{ "hooks": { "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "lcc hint --hook", "timeout": 5 } ] } ] } }
+```
+
+- **Candidates:** the `lcc recall <id>` pointers in the last 16 MB of the session transcript,
+  plus the stashed outputs whose sidecar names this session (the plugin sends its session id
+  on every pass).
+- **Matching:** lexical and offline. Identifiers, paths and numbers weigh 3, capitalised names
+  and long words 2, other words 1, and stop words nothing. Each weight is divided by how many
+  candidates contain the term. A hint needs a score of 3 or more with at least one term of
+  weight 2, and must beat the best candidate it leaves out by 1.5×. A prompt that fits three
+  outputs equally gets no hint.
+- **Limits:** at most 2 hints per prompt. An id hinted twice in a session is muted there. The
+  counts live in `hints/<session hash>.json` next to the stash, and they are ids and counts only.
+- **Never in the way:** with `--hook`, any error prints nothing and exits 0, so the prompt
+  always goes through. On one Mac the hook takes about 90 ms per prompt (median of 30
+  fresh-process runs on a real stash with a 72-blob session and a 21 MB transcript), of which
+  about 23 ms is Python start-up. It took about 340 ms when it loaded the whole CLI.
+
+Any other agent tool that can run a command per prompt can use the same matcher:
+`lcc hint "<prompt>" --transcript <session file> --session <id>` prints one line per hint. On
+50 real stashed outputs, with a synthetic prompt naming an identifier unique to each, the top
+hint was the right output 50 times out of 50, and 4 generic prompts got no hint. That is a
+check that the matcher works, not a measure of how much hints help: that needs a study.
 
 ## Idle stash (opt-in)
 
@@ -272,13 +428,20 @@ hooks, with no `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS`, no judge key and no network:
 
 | Hook | What it adds |
 | :--- | :--- |
-| `PreCompact` | stdout becomes extra instructions for the built-in summary: the session objective (the two newest user prompts), the files edited and read, and the last tool error, with the order to copy file paths, identifiers and error text verbatim |
+| `PreCompact` | stdout becomes extra instructions for the built-in summary: the session objective (the two newest user prompts), the files edited and read, and the last tool error, with the order to copy file paths, identifiers and error text verbatim. It blocks an early auto-compaction with too little tool output to stash ([Compacting earlier](#receipt-ledger-and-statusline)) |
 | `SessionStart`, matcher `compact` | the same facts, injected into the fresh context after the summary |
 
 Both read the facts from the hook's `transcript_path` (the session JSONL, which compaction
 appends to and does not rewrite), so they agree and nothing is stored between them. Lists are
 capped at 20 files and the error at 400 characters. Anything unreadable prints nothing and exits
 0, so compaction runs exactly as before. Covered by `node test/hook-pin.test.mjs`.
+
+A third classic hook (`SessionStart`, matcher `startup`) checks the server the plugin starts.
+`.mcp.json` runs a bare `lcc`, so the hook runs `lcc --version` and shows the user one line when
+the command does not run (not on the `PATH` Claude Code was launched with, or a virtualenv that
+moved) or when its major.minor differs from the plugin's. It prints nothing when both agree, and
+nothing when the `server` option names another server. It runs in the hook's environment, so a
+`PATH` that differs between hooks and MCP servers is not caught.
 
 ## Fallback: the built-in summary runs whenever anything is off
 

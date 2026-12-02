@@ -75,3 +75,6 @@ lcc-decisions*.json
 
 # Claude Code session worktrees (full repo copies; never commit or publish)
 .claude/worktrees/
+
+# Rust accelerator build artifacts
+rust/target/

@@ -1,0 +1,7 @@
+# agent-trajectories-v1 Part B freeze test log
+lcc pin: ff1e7d5af87a7e5d09c7a6e2ab140b217876c48e (detached worktree, 0 changed files)
+python: Python 3.14.3
+date: 2026-11-30T09:46:23Z
+
+$ LCC_LEDGER= LCC_REQUEST_LOG= LCC_DISABLE_RUST=1 HF_HUB_OFFLINE=1 PYTHONPATH=<pin>/src python -m pytest -o addopts= -q -p no:cacheprovider tests/test_agent_trajectories_v1.py tests/test_agent_trajectories_v1_part_b.py
+60 passed in 1.94s

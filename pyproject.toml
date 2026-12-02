@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "local-context-compiler"
-version = "1.3.0"
+version = "1.4.0"
 description = "Deterministic, local-first context optimization for LLM prompts: clean, dedupe, structure, and measure token and cost savings before calling a large model."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -82,9 +82,9 @@ Changelog = "https://github.com/lucasmartins-ai/lcc/blob/main/CHANGELOG.md"
 
 
 [project.scripts]
-lcc = "lcc.cli:cli_main"
+lcc = "lcc.entry:main"
 # Same entry point under the package name, so `uvx local-context-compiler mcp` works (MCP registry).
-local-context-compiler = "lcc.cli:cli_main"
+local-context-compiler = "lcc.entry:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -94,6 +94,7 @@ lcc = [
     "py.typed",
     "relevance/specialist_v3.json",
     "intake/intake_category_v1.json",
+    "intake/intake_category_v3.json",
     "intake/intake_categories.json",
 ]
 

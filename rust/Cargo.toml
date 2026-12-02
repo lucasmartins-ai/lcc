@@ -1,0 +1,27 @@
+[package]
+name = "lcc-rs"
+version = "1.4.0"
+edition = "2021"
+description = "High-performance Rust accelerator and CLI for Local Context Compiler (LCC) deterministic paths"
+license = "MIT"
+
+[lib]
+name = "lcc_rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "lcc-rs"
+path = "src/main.rs"
+
+[dependencies]
+regex = "1"
+rustc-hash = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+unicode-normalization = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = false

@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 import sys
 from typing import Any
 
@@ -369,7 +371,11 @@ def _tool_intake(args: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(text, str) or not text.strip():
         raise ToolInputError("intake requires non-empty 'text'")
     question = args.get("question", "") or ""
-    result = LccIntake().process(raw_input=text, question=question)
+    previous_turn = args.get("previous_turn")
+    if previous_turn is not None and not isinstance(previous_turn, str):
+        raise ToolInputError("intake 'previous_turn' must be a string")
+    previous_turn = previous_turn or None
+    result = LccIntake().process(raw_input=text, question=question, previous_turn=previous_turn)
     return {
         "readiness": result.parsed.readiness.value,
         "readiness_score": result.parsed.readiness_score,
@@ -392,16 +398,24 @@ def _session_arg(value: Any) -> str | None:
 
 
 def _tool_recall(args: dict[str, Any]) -> dict[str, Any]:
-    from lcc.relevance.transcript_stash import recall, recall_sha256
+    from lcc.relevance.transcript_stash import on_disk, recall, recall_sha256
 
     stash_id = args.get("id", "")
     if not isinstance(stash_id, str):
         raise ToolInputError("recall requires 'id' (the hex id after 'lcc recall' in the pointer)")
+    file = args.get("file")
+    file = file if isinstance(file, str) and file else None
+    if file is not None and not os.path.isabs(file):
+        # A relative path would resolve against the server's cwd, not the agent's.
+        raise ToolInputError("recall 'file' must be an absolute path")
     lines = args.get("lines")
     span = lines if isinstance(lines, str) and lines else None
     ledger = args.get("ledger")
     text = recall(stash_id, span, ledger=ledger if isinstance(ledger, bool) else None)
-    return {"sha256": recall_sha256(stash_id), "text": text}
+    result: dict[str, Any] = {"sha256": recall_sha256(stash_id), "text": text}
+    if file is not None:
+        result["on_disk"] = on_disk(text, file)
+    return result
 
 
 TOOLS: dict[str, dict[str, Any]] = {
@@ -480,12 +494,13 @@ TOOLS: dict[str, dict[str, Any]] = {
                 },
                 "stash_pointer": {
                     "type": "string",
-                    "enum": ["plain", "lean"],
+                    "enum": ["plain", "lean", "head"],
                     "default": "plain",
                     "description": (
                         "rules_mode 'stashed' only. 'lean' adds the exit status, error type "
                         "or failing test and the first line to each pointer (about +13 "
-                        "tokens each)."
+                        "tokens each). 'head' is 'lean' with the first 160 characters "
+                        "across lines instead of the first line."
                     ),
                 },
                 "workspace_root": {
@@ -630,6 +645,15 @@ TOOLS: dict[str, dict[str, Any]] = {
             "properties": {
                 "id": {"type": "string", "description": "The hex id from the pointer."},
                 "lines": {"type": "string", "description": "Optional 1-based range 'a-b'."},
+                "file": {
+                    "type": "string",
+                    "description": (
+                        "Optional absolute path of the file this output read. Adds on_disk: "
+                        "{state: unchanged|changed|missing|unreadable, compared_as: "
+                        "numbered|lines, lines_compared, lines_differ}; counts only, never the "
+                        "file's content."
+                    ),
+                },
                 "ledger": {
                     "type": "boolean",
                     "default": False,
@@ -655,6 +679,14 @@ TOOLS: dict[str, dict[str, Any]] = {
             "properties": {
                 "text": {"type": "string"},
                 "question": {"type": "string", "default": ""},
+                "previous_turn": {
+                    "type": "string",
+                    "default": "",
+                    "description": (
+                        "The agent's last message before 'text', if known. Only the advisory "
+                        "category reads it."
+                    ),
+                },
             },
             "required": ["text"],
         },
@@ -713,6 +745,8 @@ def handle_message(
                 "serverInfo": {"name": SERVER_NAME, "version": __version__},
             },
         )
+    if method == "ping" and request_id is not None:  # a notification is never answered
+        return _result(request_id, {})
     if method == "tools/list":
         return _result(request_id, {"tools": _tools_list()})
     if method == "tools/call":
@@ -774,6 +808,16 @@ def handle_message(
     return _error(request_id, -32601, f"method not found: {method!r}")
 
 
+_LSP_HEADER = re.compile(rb"content-(length|type)\s*:", re.IGNORECASE)
+
+
+def _loads(raw: bytes) -> Any:
+    message = json.loads(raw.decode("utf-8-sig"))  # -sig: some wrappers prepend a BOM
+    if message is None:  # None is _read_message's EOF, and `null` is not a request
+        raise ValueError("null is not a request")
+    return message
+
+
 def _read_message(buffer: Any) -> tuple[dict[str, Any] | None, bool]:
     """Read one message; return (message, ndjson). Message is None on clean EOF.
 
@@ -790,8 +834,10 @@ def _read_message(buffer: Any) -> tuple[dict[str, Any] | None, bool]:
             if headers:
                 break
             continue
-        if not headers and line.startswith((b"{", b"[")):
-            return json.loads(line.decode("utf-8")), True
+        # Only the two LSP headers start a header block. Anything else is one JSON line: read
+        # as a header it would swallow every later request, since no blank line ever ends it.
+        if not headers and not _LSP_HEADER.match(line):
+            return _loads(line), True
         name, _, value = line.decode("utf-8", "replace").partition(":")
         headers[name.strip().lower()] = value.strip()
     try:
@@ -803,7 +849,7 @@ def _read_message(buffer: Any) -> tuple[dict[str, Any] | None, bool]:
     body = buffer.read(length)
     if not body:
         return None, False
-    return json.loads(body.decode("utf-8")), False
+    return _loads(body), False
 
 
 def _write_message(buffer: Any, payload: dict[str, Any], ndjson: bool = True) -> None:

@@ -61,7 +61,12 @@ there verbatim (its contents are needed and re-running would not do).
 | both below `threshold` | `drop` | call and result are removed together |
 
 Defaults: `--threshold 0.5`, `--trim-head-chars 300`. A result is never left without its
-call, and a call is never dropped without its result.
+call, and a call is never dropped without its result. With `--trim-head-chars 0` a trimmed
+result is the note line alone.
+
+Both answers are needed for a `drop` or a `trim`. A result flagged `is_error` is described to
+the judge as an error and is kept whatever the answers say (`error_result_kept`); the rules
+policies have their own error rules.
 
 ## 3. Pinning (what is never touched)
 
@@ -98,7 +103,7 @@ runs requests concurrently.
 | no key / `LCC_DISABLE_NETWORK=1` | `jev` | true | `none` | every call kept, reason `jev_unavailable_fail_safe` |
 | `--provider auto` (default) / `specialist-v3` | `specialist-v3` | false | `none` | the local ranker decides; if it fails, every call kept (`specialist_v3_failed_fail_safe`, degraded) |
 | a batch fails | `degraded` when nothing was judged, `jev+partial_fail_safe` otherwise | true | `none` / `partial` | unjudged calls kept, judged calls keep their verdict |
-| answer missing / malformed / outside 0–1 | — | — | — | that call is kept and the reason is a warning (`jev_missing_answer:…`, `jev_answer_out_of_range:…`) |
+| answer missing / malformed / outside 0–1 (one of the two is enough) | as for a failed batch | true | `none` / `partial` | that call is kept (`not_judged_fail_safe`) and the reason is a warning (`jev_missing_answer:…`, `jev_answer_out_of_range:…`) |
 | nothing to score (all pinned) | `jev` | false | `none` | reason `no_candidates`; no call is claimed as judged |
 
 `mechanical` is refused (exit 2) in this mode: "is this tool output still needed"
@@ -204,6 +209,17 @@ better than `plain`: line and byte counts already do that for 99.5% of them. Its
 gain is saying what an output contains, and whether that changes recall accuracy is not measured
 ([research](research/judge-as-stash-policy.md)). The default stays `plain`.
 
+**Head pointer (opt-in).** `--stash-pointer head` (CLI) or `stash_pointer: "head"` (MCP) writes
+the lean fields with the first line replaced by the opening of the output. That is its non-empty
+lines after any Codex header, joined with whitespace collapsed, printable characters only, capped
+at 160 characters, like a search snippet. It is for outputs whose first line says nothing, such
+as a letter that opens with a salutation. In the 6 LongHealth v1 pilot sessions every clinical
+record opens that way, and the head pointer named the right patient in all 115 stashed records.
+On 8 real Claude Code sessions (2026-11-04, 407 stashed outputs) it cost +35 tokens per pointer
+over `plain` (2.7% of the stashed tokens given back; `lean` +0.9%). 61 short outputs stayed whole
+because the pointer would not be shorter than them. Whether it raises recall accuracy is not
+measured yet. The default stays `plain`.
+
 From the CLI. Getting a result back re-hashes the blob and refuses one that fails:
 
 ```bash
@@ -212,19 +228,36 @@ lcc compact session.json -q "fix the booking KeyError" --mode tool-calls \
 lcc explain report.json --only replace   # each removed output, its rule and its pointer
 lcc recall 3f9a1c0b2d4e               # whole output; 12-64 hex chars of the sha256
 lcc recall 3f9a1c0b2d4e --lines 40-80 # 1-based, inclusive
+lcc recall 3f9a1c0b2d4e --file src/api.py
+# stdout: the exact bytes; stderr: lcc: src/api.py differs from this output (3 of 120 lines)
 ```
 
-MCP: tool `recall` with `{"id": "...", "lines": "a-b"}` returns `{sha256, text}`. The stash
+A recalled file read is what the file held then. `--file` compares it with the file now: a
+numbered read (Claude Code `Read`, `cat -n`: every line numbered, consecutively) line by line,
+other output (`cat`, `sed -n`) as whole consecutive lines. A Codex exec header is skipped.
+`Read` prints `N<tab>line` with no padding, so a `cat` of a file that is itself such a listing is
+read as numbered; `compared_as` (MCP) says which reading was used. The note says `still matches`, `differs`, `no longer exists` or `could not be
+compared`; the stash keeps no paths, so the agent names the file, usually from the pointer.
+
+MCP: tool `recall` with `{"id": "...", "lines": "a-b"}` returns `{sha256, text}`; with
+`"file": "/abs/path"` it adds `on_disk: {path, state, compared_as, lines_compared, lines_differ}`, where
+`state` is `unchanged`, `changed`, `missing` or `unreadable`: counts only, never the file's content. The stash
 is local to the machine running `lcc mcp` over stdio; `lcc mcp --http` refuses both `recall`
 and `rules_mode: "stashed"`, since one disk would be shared by every caller.
 
 **Retention.** Nothing in the stash expires on its own and nothing deletes it by default,
 the Claude Code plugin included. Each blob has a `<sha256>.json` sidecar (`0600`) with
 `created_at`, `last_put_at`, `last_recalled_at` and the truncated SHA-256 of the session ids
-that stashed it; never content, paths or raw ids.
+that stashed it; never content, paths or raw ids. `lcc hint` keeps two caches beside them:
+`<sha256>.terms` (`0600`), the distinct casefolded words of the blob, written the first time a
+hint reads it and as sensitive as the blob; and `<session hash>.ids` (`0600`), the blobs put in
+each session. `gc --apply` deletes a blob's `.terms` before the blob and any `.terms` whose blob
+is gone; a `.json` whose blob is gone, and an `.ids`, once unused for `--older-than` (the next
+hint rebuilds the index).
 
 ```bash
 lcc stash ls                         # id, bytes, lines, dates, sessions, files referencing it
+lcc stash search "test_refund_77"    # outputs of any session that hold these terms, best first
 lcc stash verify session.jsonl       # pointers whose blob is missing or fails its hash; exit 1 if any
 lcc stash gc                         # dry run: what --apply would delete
 lcc stash gc --apply --older-than 30d --root ~/.claude/projects --root ~/other/transcripts

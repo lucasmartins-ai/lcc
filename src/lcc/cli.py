@@ -28,6 +28,8 @@ from lcc.benchmarking import (
     write_suite_json,
     write_suite_markdown,
 )
+from lcc.entry import hint_hook
+from lcc.entry import read_tail as _read_tail
 from lcc.inspection import InspectionRequest
 from lcc.inspection import inspect as run_inspection
 from lcc.inspection.report import (
@@ -1170,7 +1172,7 @@ def _compact_tool_calls(
         if first.startswith("{") and '"type"' in first:
             from lcc.session_report import messages_from_jsonl
 
-            payload = {"messages": messages_from_jsonl(raw.splitlines())}
+            payload = {"messages": messages_from_jsonl(raw.split("\n"))}
         else:
             _fail(
                 "tool-calls mode reads a JSON transcript (messages array or "
@@ -1363,9 +1365,10 @@ def compact_command(
         "plain",
         "--stash-pointer",
         help=(
-            "--rules-mode stashed only: 'plain' (default) or 'lean', which adds the exit "
+            "--rules-mode stashed only: 'plain' (default); 'lean', which adds the exit "
             "status, error type or failing test and the first line to each pointer "
-            "(about +13 tokens each; see docs/TOOL_CALLS.md)."
+            "(about +13 tokens each); or 'head', which is 'lean' with the first 160 "
+            "characters across lines instead of the first line (see docs/TOOL_CALLS.md)."
         ),
     ),
     max_state_tokens: int = typer.Option(
@@ -2039,15 +2042,101 @@ def recall_cmd(
         show_default=False,
     ),
     lines: str | None = typer.Option(None, "--lines", help="Only lines a-b (1-based)."),
+    file: Path | None = typer.Option(
+        None, "--file", help="The file this output read: one line on stderr says if it changed."
+    ),
 ) -> None:
     """Print a tool output that `rules_mode="stashed"` removed, after re-checking its hash."""
-    from lcc.relevance.transcript_stash import StashError, recall
+    from lcc.relevance.transcript_stash import StashError, on_disk, on_disk_note, recall
 
     try:
         text = recall(stash_id, lines or None)
     except StashError as exc:
         _fail(str(exc), code=2)
     sys.stdout.write(text)
+    if file is not None:  # stdout stays the exact bytes; the note goes to stderr
+        sys.stderr.write(terminal_safe(on_disk_note(on_disk(text, file))) + "\n")
+
+
+@app.command(name="hint")
+def hint_cmd(
+    prompt: str | None = typer.Argument(None, help="The new prompt (not needed with --hook)."),
+    transcript: Path | None = typer.Option(
+        None, "--transcript", help="A transcript whose `lcc recall` pointers are the candidates."
+    ),
+    session: str | None = typer.Option(
+        None, "--session", help="Session id: adds its stashed outputs and mutes ids hinted twice."
+    ),
+    hook: bool = typer.Option(
+        False,
+        "--hook",
+        help="Read a Claude Code UserPromptSubmit event on stdin and answer with "
+        "additionalContext. Never fails the prompt: any error prints nothing and exits 0.",
+    ),
+) -> None:
+    """Name the stashed outputs a new prompt points at, one `lcc recall <id>` line each."""
+    if hook:
+        hint_hook()
+        return
+    from lcc.relevance.recall_hints import hint_line, hints_for
+
+    if prompt is None:
+        _fail("a prompt is required (or use --hook)", code=2)
+    for hint in hints_for(prompt, transcript=_read_tail(transcript), session_id=session):
+        sys.stdout.write(terminal_safe(hint_line(hint)) + "\n")
+
+
+@app.command(name="handoff")
+def handoff_cmd(
+    transcript: Path | None = typer.Argument(
+        None, help="The session: Claude Code JSONL, Codex rollout, or a JSON transcript."
+    ),
+    out: Path = typer.Option(
+        Path(".lcc/handoff"), "--out", help="Directory for the packet (gets a .gitignore)."
+    ),
+    stdout: bool = typer.Option(False, "--stdout", help="Print the packet instead of writing it."),
+    latest: bool = typer.Option(
+        False,
+        "--latest",
+        help="Hand off the most recently written Claude Code or Codex session of this "
+        "directory. Run it before the next agent starts: from inside a session, the newest "
+        "one is that session.",
+    ),
+    hook: bool = typer.Option(
+        False,
+        "--hook",
+        help="Read a Claude Code SessionStart event on stdin and offer the previous session of "
+        "its directory in one line. Builds no packet and never fails the session start.",
+    ),
+) -> None:
+    """Write what the next agent needs to pick up this session: requests, files, last error and
+    stashed ids, verbatim. Prints the packet's path (`<sha12>.md`)."""
+    from lcc.handoff import build, latest_session, load, offer_hook, write
+    from lcc.relevance.transcript import TranscriptError
+
+    if (transcript is not None) + latest + hook != 1 or (hook and stdout):
+        _fail("handoff: give one of a transcript, --latest or --hook (alone)", code=2)
+    if hook:
+        offer_hook()
+        return
+    if transcript is None:
+        transcript = latest_session(Path.cwd())
+        if transcript is None:
+            _fail(f"handoff: no Claude Code or Codex session of {Path.cwd()}", code=2)
+        sys.stderr.write(f"lcc: handing off {terminal_safe(str(transcript))}\n")
+    try:
+        raw, source = load(transcript.resolve())
+        packet = build(raw, source)
+    except (OSError, TranscriptError) as exc:
+        _fail(f"handoff: {exc}", code=2)
+    if stdout:
+        sys.stdout.write(packet)
+        return
+    try:
+        path = write(packet, out)
+    except OSError as exc:
+        _fail(f"handoff: {exc}", code=2)
+    sys.stdout.write(f"{path}\n")
 
 
 stash_app = typer.Typer(
@@ -2094,6 +2183,28 @@ def stash_ls_cmd(
             f"{row['id']}  {row['bytes']:>6}  {row['lines']:>6}  {_when(row['created_at'])}  "
             f"{_when(row['last_recalled_at']):<10}  {row['sessions']:>8}  {refs:>4}\n"
         )
+
+
+@stash_app.command("search")
+def stash_search_cmd(
+    query: str = typer.Argument(..., help="Words, identifiers or paths the output holds."),
+    limit: int = typer.Option(10, "--limit", min=1, help="Most results to print."),
+) -> None:
+    """Find stashed outputs of any session by what they hold, best match first: id, score,
+    opening and the matched terms. `lcc recall <id>` returns the output."""
+    from lcc.relevance.recall_hints import search
+    from lcc.relevance.transcript_stash import StashError
+
+    try:
+        found = search(query, limit)
+    except (StashError, OSError) as exc:
+        _fail(str(exc), code=2)
+    for hit in found:
+        line = f'{hit.id}  {hit.score:>6.2f}  "{hit.opening}"  ({", ".join(hit.terms[:5])})'
+        sys.stdout.write(terminal_safe(line) + "\n")
+    if not found:
+        sys.stderr.write("no stashed output holds a term of that query\n")
+        raise typer.Exit(code=1)
 
 
 @stash_app.command("gc")
@@ -2145,6 +2256,57 @@ def stash_verify_cmd(
         err_console.print(f"{len(problems)} dangling pointer(s). {RECOVERY_HINT}")
         raise typer.Exit(code=1)
     sys.stdout.write("every stash pointer resolves and passes its hash\n")
+
+
+@app.command(name="setup")
+def setup_cmd(
+    compact_at: int | None = typer.Option(
+        None,
+        "--compact-at",
+        min=1,
+        max=100,
+        help="Percent of the auto-compact window (CLAUDE_CODE_AUTO_COMPACT_WINDOW, else 200k) "
+        "at which Claude Code compacts on its own. Refused under 150k tokens. Default: none "
+        "written; one already in the file stays unless it is under 150k tokens.",
+    ),
+    settings: Path | None = typer.Option(
+        None,
+        "--settings",
+        help="Claude Code settings file. Default: settings.json in CLAUDE_CONFIG_DIR, else "
+        "in ~/.claude.",
+    ),
+    apply: bool = typer.Option(
+        False, "--apply", help="Write. Without it setup only lists what it would change."
+    ),
+) -> None:
+    """Set Claude Code up so lcc runs on its own: verbatim compaction, removed outputs stashed,
+    recall hints on each prompt and the previous session offered at start."""
+    from lcc.claude_setup import SetupError, load, plan, plugin_enabled, write
+
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    path = settings or home / "settings.json"
+    try:
+        current, raw = load(path)
+        new, changes = plan(current, compact_at, dict(os.environ))
+        if not plugin_enabled(current):
+            sys.stderr.write(
+                "note: the lcc plugin is not enabled here. Install it with\n"
+                "  claude plugin marketplace add lucasmartins-ai/lcc && "
+                "claude plugin install lcc@lcc\n"
+            )
+        if not changes:
+            sys.stdout.write(f"already set up: nothing to change in {path}\n")
+            return
+        backup = write(path, new, raw) if apply else None
+    except (SetupError, OSError) as exc:
+        _fail(f"setup: {exc}; nothing was changed", code=2)
+    for change in changes:
+        sys.stdout.write(terminal_safe(("set " if apply else "would set ") + change) + "\n")
+    if not apply:
+        sys.stdout.write(f"{len(changes)} change(s). Re-run with --apply to write {path}\n")
+        return
+    kept = f" (original kept at {backup})" if backup else ""
+    sys.stdout.write(f"wrote {path}{kept}. Sessions started from now on use it.\n")
 
 
 @app.command(name="fetch-tokenizer")
@@ -2331,6 +2493,19 @@ def intake_cmd(
         "--relevance-provider",
         help="Relevance scoring provider: auto, jev, laya, or mechanical.",
     ),
+    previous_turn: str = typer.Option(
+        "",
+        "--previous-turn",
+        help="The agent's last message before this input; the category reads its last 600 chars.",
+    ),
+    judge_roles: bool = typer.Option(
+        False,
+        "--judge-roles",
+        help=(
+            "Opt in to the Jev judgment of each sentence (sends the text to TypeSafe): cuts "
+            "sentences said to someone else, with p(aside) >= 0.9; keeps everything if Jev fails."
+        ),
+    ),
 ) -> None:
     """Analyze raw, unstructured, or voice prompt input, structure intent, and compile with LCC."""
     from lcc.intake import LccIntake, ReadinessState
@@ -2351,11 +2526,13 @@ def intake_cmd(
         enable_relevance=enable_relevance,
         relevance_threshold=relevance_threshold,
         relevance_provider=relevance_provider,
+        judge_roles=judge_roles,
     )
     result = pipeline.process(
         raw_input=raw_text,
         question=question,
         output_format=output_format,
+        previous_turn=previous_turn or None,
     )
 
     # Output formatted prompt
@@ -2379,8 +2556,11 @@ def intake_cmd(
             "intent": result.parsed.intent,
             "questions": result.parsed.questions,
             "assumptions": result.parsed.assumptions,
+            "lang": result.parsed.lang,
             "brief": asdict(result.parsed.brief),
+            "extract": [asdict(item) for item in result.extract],
             "speech": speech_receipt(result),
+            "roles": asdict(result.roles) if result.roles else None,
             "compression": asdict(result.compression) if result.compression else None,
             "relevance": relevance_report_to_dict(result.relevance.report)
             if result.relevance
@@ -2426,6 +2606,12 @@ def intake_cmd(
             f"{len(cleaning.removals)} span(s), {cleaning.removed_chars} chars removed"
             + (" (listed below)" if cleaning.removals else ""),
         )
+    if result.roles is not None:  # --judge-roles: say when Jev did not judge, report or not
+        roles = result.roles
+        status = f"{roles.provider}, {len(roles.asides)} aside(s) cut"
+        if roles.degraded:
+            status = f"[yellow]degraded[/yellow]: {escape('; '.join(roles.warnings))}"
+        table.add_row("Jev Roles", status)
     table.add_row("Target Model", model)
     table.add_row("Template", template)
 

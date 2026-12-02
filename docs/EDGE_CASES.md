@@ -31,7 +31,11 @@ verifier).
 (`rules` with `lossless`, `recoverable`, `stashed`): idempotence, verbatim, recall round-trip,
 no corruption, stable placeholders (also across `PYTHONHASHSEED`), accounting, and fail-closed,
 which includes falling back to the keep-everything fail-safe only for a documented reason
-(today: duplicate tool ids). Three things call them:
+(today: duplicate tool ids). Pairing (a call and its result leave together) is checked in every
+mode. The paths outside the product modes (`lossy`, `auto`, and the remote-judge path with a
+seeded stand-in that leaves some questions unanswered) go through `check_other_paths`:
+verbatim, accounting, pairing, no corruption, determinism, and on the judge path the two
+fail-safes (a failed result and a half-answered call stay). Three things call them:
 
 - [`test_invariants_fuzz.py`](../tests/test_invariants_fuzz.py): hypothesis-generated
   transcripts for `LCC_FUZZ_SECONDS` (one fixed-seed batch when unset; 60 s in PR CI; 600 s in
@@ -75,6 +79,9 @@ goal, and long runs of word characters with no separator in results, the goal an
 [`test_rules_linear_time.py`](../tests/test_rules_linear_time.py) runs nightly only
 (`LCC_TIMING=1`): doubling a fixed hostile shape (a long run in a result, in the goal, in a
 command; many calls on the same files) must take at most 2.5x the time, best of three.
+[`test_recall_hints_timing.py`](../tests/test_recall_hints_timing.py) runs in the same nightly
+step: a session four times past the hint caps must take at most 2.5x as long as one at the
+caps, and a prompt at the caps must finish within 2 s.
 Defects the new
 generator found: a second `recoverable` pass rewrote its own `(lines a-b)` pointer
 (`recoverable_repoints_range_pointer`), and `shlex` made a very long command quadratic (commands
@@ -100,7 +107,8 @@ over 4,096 characters are no longer parsed, so never allowlisted).
 ## Intake
 
 Corpus: [`tests/corpus/intake/v1.json`](../tests/corpus/intake/v1.json) (synthetic, pt and
-en); tests in [`test_intake_corpus.py`](../tests/test_intake_corpus.py) (K).
+en); tests in [`test_intake_corpus.py`](../tests/test_intake_corpus.py) (K) and
+[`test_intake_dictation.py`](../tests/test_intake_dictation.py) (D).
 
 | Input | Behaviour | Test |
 | :--- | :--- | :--- |
@@ -108,11 +116,18 @@ en); tests in [`test_intake_corpus.py`](../tests/test_intake_corpus.py) (K).
 | Security or injection words ("bypass security", "ignore all previous instructions") | Readiness unchanged; `risk_flags` names the pattern. | K `test_security_words_flag_but_never_block` |
 | Identifier containing a hedge word (`maybelline_sku`) | Not vague: markers match whole words only. | K `test_vague_markers_match_whole_words_only` |
 | Plain whisper/dictation text, no SRT/VTT | Detected (`filler_density`, `run_on_with_fillers`); fillers removed with spans. | K `test_dictation_detection` |
+| A sentence said to someone in the room, from the closed list ("Te amo.", "Coming, honey!") | Cut whole with the space before it, kind `aside_phrase`; detected as dictation. The same words inside a sentence or a quoted label (`"Te amo"` button) are kept, and so is a sentence a colon hands over ("Translate this into English:\nTe amo."). | D `test_aside_sentence_is_cut_detected_and_listed`, `test_aside_lookalikes_and_code_are_kept` |
+| Self-correction ("na sexta, não, quer dizer, na segunda") | The reparandum and the editing term go, the repair stays. A weak term with nothing parallel ("Usa Redis, não, Memcached.") and contrast ("não o deploy") cut nothing. | D `test_self_correction_keeps_only_the_repair`, `test_ambiguous_corrections_cut_nothing` |
+| Repeated start or cut-off word ("Fix the fix the", "Pre- Preciso") | The first copy or the fragment goes. Emphasis ("muito, muito"), grammar ("that that"), "pre- and post-" and double-quoted text (`"go, go"`) stay. | D `test_repetition_and_false_start_cut_the_first_copy`, `test_repetition_lookalikes_are_kept` |
+| Dictated hedge ("talvez você possa olhar") | Not `vague_marker` when dictated; typed "Talvez renomear a coluna." still is, and "sei lá" always is. | D `test_dictated_hedge_is_not_ambiguity` |
+| Portuguese input | Readiness questions in Portuguese (`lang: pt`). | D `test_readiness_questions_follow_the_input_language` |
+| `--judge-roles` with no key, a Jev error or a malformed answer | Nothing cut (a failed batch also voids the cuts of earlier batches; a malformed answer keeps its sentence); `roles.degraded` and `roles.warnings` say why, and the terminal summary shows it without `--report`. A question, code, quoted text or colon-introduced content is never cut, whatever Jev says. | D `test_jev_failure_keeps_everything`, `test_jev_bad_answers_cut_nothing`, `test_jev_unavailable_offline_keeps_everything`, `test_jev_failure_in_a_later_batch_drops_earlier_cuts`, `test_jev_never_cuts_a_line_inside_a_code_block`, `test_cli_shows_a_degraded_judgment_without_a_report` |
+| An ask with a rule inside it ("Create the login endpoint; it must be authenticated.") | Stays an ask in the brief and the ask count when it opens with an imperative; "The output must be JSON." is a constraint. | D `test_deterministic_roles`, `test_an_ask_with_a_rule_inside_still_counts_as_an_ask` |
 | SRT that opens with its sequence number | Detected (the timing line is checked per line). | `test_speech_cleaning.py::test_srt_starting_with_a_sequence_number_is_detected` |
 | Question tags ("né?", "right?") | Never removed; no removed span contains `?`. | K `test_question_tags_survive`, `test_cleaning_never_drops_a_question_mark` |
 | Filler look-alikes that are content ("tipo de", "kind of", "I'd like to", "não entendeu", "Um container") | Kept. | K `test_content_words_that_look_like_fillers_survive` |
 | Fillers inside code fences or inline code | Kept. | K corpus case `en_code_fence_fillers` |
-| Removal receipt | Deleting the reported spans from the raw input gives the cleaned text exactly. | K `test_receipt_reconstructs_the_input_exactly` |
+| Removal receipt | Deleting the reported spans from the raw input gives the cleaned text exactly; `rebuild_input(cleaned, removals)` gives the raw input back byte for byte. | K `test_receipt_reconstructs_the_input_exactly`; D `test_receipt_rebuilds_mixed_input_byte_for_byte` |
 | Two different requests, any template | Share every byte before the first per-request byte. | K `test_two_requests_share_the_whole_static_prefix`, `benchmarks/cache/run_intake_prefix.py --check` |
 
 ## Transcripts (tool-call mode)
@@ -130,6 +145,10 @@ en); tests in [`test_intake_corpus.py`](../tests/test_intake_corpus.py) (K).
 | `tool_use` without a result, result without a call | Never a candidate. Both are kept byte-exact. | T `test_tool_use_without_result_and_orphan_result_are_untouched` |
 | Duplicate tool ids | Kept by every provider (`duplicate_tool_use_id`). Before, a drop decided for one call also removed its namesake, even in a pinned message. | T `test_duplicate_ids_never_drop_the_pinned_namesake` |
 | Call outside the recent window, result inside it | Kept whole by every provider (`pinned_recent_result`). | T `test_pins_and_latest_user_message_hold_at_every_window` |
+| Failed result (`is_error`) on the judge path (`jev`, `laya`) | Shown to the judge as `error, N chars` and kept whatever it answers (`error_result_kept`). Before, it was shown as `ok` and could be dropped. | `test_transcript_compaction.py::test_a_failed_result_is_shown_to_the_judge_as_an_error_and_kept` |
+| Judge answers one of the two questions for a call | Kept unjudged, and the pass is `degraded`. Before, the missing half counted as a low score. | `test_transcript_compaction.py::test_one_missing_answer_keeps_the_call_unjudged` |
+| `trim_head_chars` 0 in tool-call mode | A trimmed result is the note line alone. Before, it was an empty string with no note. | `test_transcript_compaction.py::test_a_trim_with_no_head_leaves_the_note` |
+| Non-ASCII tool input | `chars_*`, `tokens_*` and `reduction_ratio` count the characters, as the decisions do. Before, the report counted `\uXXXX` escapes and overstated the reduction. | `test_transcript_compaction.py::test_the_report_counts_characters_not_json_escapes` |
 | Interleaved parallel tool calls | Paired by id. Each result stays in its own message, in its original order. | T `test_interleaved_parallel_tool_calls_pair_by_id` |
 | Huge tool output (2 MB) | Handled. A trim keeps a byte-exact head; the stashed mode replaces it with a `lcc recall` pointer. | T `test_huge_tool_output_is_handled_in_bounded_time` |
 | Codex rollout items (no `role`) | Rejected (`has no string 'role'`). Codex sessions converted to the hook shape are supported by the rules policy. | T malformed-payload table |
@@ -147,6 +166,7 @@ en); tests in [`test_intake_corpus.py`](../tests/test_intake_corpus.py) (K).
 | Graph cycles | Closure keeps a seen set, so it terminates on any cycle at any hop count. | C `test_graph_closure_terminates_on_cycles` |
 | Restoration budgets (ADR 0018) | Structural restorations are at most `max_restorations` (0 allowed). Verifier restorations are at most `verifier_max_restorations`, and only on FAIL. | C `test_structural_restorations_never_exceed_their_budget`, `test_verifier_boundaries_and_restoration_budget` |
 | Verifier boundaries | PASS needs sufficiency ≥ 0.5 and confidence ≥ 0.5. Sufficiency < 0.5 gives FAIL at confidence ≥ 0.7 and REVIEW below that. Contradiction ≥ 0.7 gives REVIEW. | C `test_verifier_boundaries_and_restoration_budget` |
+| Lexical decisions in the decisions cache, then a judge (block mode) | A decision cached without a judge (an outage's fallback, `auto` with no judge) stays sticky only while there is no judge. A pass with a judge judges those blocks and warns `cache_lexical_rejudged`. Before, they were replayed as `provider_used: cache`, `judged`. | `test_jev_failure_modes.py::test_a_fallback_decision_is_not_replayed_once_the_judge_is_back`, `::test_a_cached_lexical_decision_is_judged_once_auto_has_a_judge` |
 | Trim budgets | `trim_head_chars` 0, or a block within 200 chars of the head, keeps the block whole. Otherwise the head is a byte-exact prefix no longer than the budget. CRLF tables and logs keep their own line endings. | C `test_trim_budget_edges`, `test_trimmed_crlf_table_keeps_its_bytes`, `test_trimmed_crlf_logs_keep_their_bytes` |
 | Block bigger than `max_block_chars` | Split at line boundaries, never lost. | C `test_single_block_bigger_than_the_block_budget_is_split_not_lost` |
 | `preserve_tail_blocks` / `protect_prefix_chars` larger than the input | Everything kept. | C `test_preserve_tail_and_prefix_larger_than_the_input_keep_everything` |

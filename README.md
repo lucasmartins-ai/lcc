@@ -9,6 +9,7 @@ lcc cuts what the model does not need, keeps everything else byte for byte, and 
 [![Python](https://img.shields.io/pypi/pyversions/local-context-compiler.svg)](https://pypi.org/project/local-context-compiler/)
 [![CI](https://github.com/lucasmartins-ai/lcc/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasmartins-ai/lcc/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24038393.svg)](https://doi.org/10.5281/zenodo.24038393)
 [![GitHub stars](https://img.shields.io/github/stars/lucasmartins-ai/lcc?style=social)](https://github.com/lucasmartins-ai/lcc/stargazers)
 
 <img src="https://raw.githubusercontent.com/lucasmartins-ai/lcc/main/demos/stash.gif" alt="lcc measure-session on a 91-message Claude Code session, then lcc compact with the stashed mode, then lcc recall returning the exact lines of a removed file read" width="820">
@@ -49,6 +50,9 @@ pip install "local-context-compiler[tiktoken]"   # the CLI is `lcc`
 lcc fetch-tokenizer                               # once: exact token counts
 lcc measure-session "$(ls -t ~/.claude/projects/*/*.jsonl | head -1)"   # your latest session
 ```
+
+The PyPI package is `local-context-compiler`. `pip install lcc` installs an unrelated astronomy
+package that happens to own that name.
 
 `fetch-tokenizer` downloads tiktoken's encoding files once; it is the only lcc command that goes
 online, and without it counts are labelled approximate. The last line reads your most recent
@@ -195,6 +199,7 @@ pass as not worth it, and the Claude Code plugin keeps the built-in summary.
 
 | Topic | Link |
 | --- | --- |
+| What lcc is, the glossary, product vs research | [CONCEPT.md](docs/CONCEPT.md) |
 | Five-minute tour of the CLI | [QUICKSTART.md](docs/QUICKSTART.md) |
 | Claude Code plugin | [CLAUDE_CODE.md](docs/CLAUDE_CODE.md) |
 | MCP server | [MCP.md](docs/MCP.md) |

@@ -6,6 +6,330 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- **`lcc intake` cuts what a dictation says to someone else, and lists the real asks.**
+  Three layers, each measured on a synthetic benchmark whose answer is known by construction
+  ([protocol and results](benchmarks/research/intake-dictation-v1/RESULTS.md)):
+  fixed rules cut a closed list of asides ("Te amo.", "Coming, honey!"), self-corrections
+  ("na sexta, não, quer dizer, na segunda" keeps "na segunda"), repeated starts and cut-off
+  words; the brief now lists every ask, constraint and context sentence verbatim with its spans
+  in the raw input (`brief.asks`, report `extract`), and readiness questions follow the input's
+  language. `--judge-roles` (opt-in, Jev, feature `lcc_intake_roles` in
+  [docs/JEV.md](docs/JEV.md)) also cuts asides outside the list at p >= 0.9 and keeps everything
+  when Jev is missing or fails. Every cut is in the receipt, and `rebuild_input` gives the raw
+  input back byte for byte. A dictated "talvez"/"maybe" no longer counts as ambiguity, and a
+  constraint sentence no longer counts as one more ask.
+
+- **`lcc setup`: Claude Code runs lcc on its own.** One command writes what the guide asked
+  for by hand in `~/.claude/settings.json`: the function-hook flag,
+  the plugin's `provider: rules` with `rulesMode: stashed`, permission for its two tools, the
+  recall-hint hook and the handoff offer below. Without `--apply` it only lists the changes.
+  It keeps every other setting, leaves the original at `settings.json.before-lcc-setup`, and
+  refuses a file that is not a JSON object or that changed while it ran. It writes no
+  compaction threshold unless `--compact-at N` names one, and refuses N when N % of the
+  auto-compact window (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else 200k) is under 150k tokens. An
+  override already in the file under 150k is removed. An earlier build wrote 40 by default:
+  next to a 300k window that is 120k, about a session's fixed load, and Claude Code compacted
+  8 times in 10 minutes. [Guide](docs/CLAUDE_CODE.md#one-command-lcc-setup).
+
+- **`lcc handoff --latest` and the offer at session start.** `--latest` hands off the most
+  recently written Claude Code session or Codex rollout of the current directory, so the path
+  no longer has to be found by hand. `lcc handoff --hook` answers a `SessionStart` event with
+  one line naming the previous session of the directory (last 7 days) and the command that
+  prints its packet. It builds nothing, and any error prints nothing.
+  [HANDOFF.md](docs/HANDOFF.md#the-next-session-is-offered-the-previous-one).
+
+- **`lcc stash search "<terms>"`.** Lists stashed outputs of any session that hold the terms,
+  best first, with the id to `recall`. It uses the hint matcher's scoring without its
+  threshold, and reads the whole stash on each run.
+
+- **DOI.** Zenodo archives each GitHub release. `CITATION.cff` and the README badge carry the
+  concept DOI [10.5281/zenodo.24038393](https://doi.org/10.5281/zenodo.24038393), which resolves to the latest
+  version; 1.4.0 is [10.5281/zenodo.24038394](https://doi.org/10.5281/zenodo.24038394).
+
+- **LongHealth v2 protocol (draft, not approved).**
+  [`benchmarks/research/longhealth-v2/PROTOCOL.md`](benchmarks/research/longhealth-v2/PROTOCOL.md) pre-registers
+  what v1 lacks: `stashed` + `recall` against retrieval (RAG) over the same records, a capped stash against a
+  clinical summary given the same token budget, and a rerun of H1.
+  v1's verdicts are unchanged, and nothing runs until the owner approves the routes and caps.
+
+- **Nightly timing test for recall hints.** `tests/test_recall_hints_timing.py` (`LCC_TIMING=1`,
+  in the nightly workflow) stashes a session at the hint caps and one four times larger. The
+  larger one must take at most 2.5x as long, and a prompt at the caps must finish within 2 s.
+  It does not assert the 50 ms goal from the research notes.
+
+- **Claude Code plugin: a session start says when the `lcc` server cannot run.** The plugin's
+  MCP server is a bare `lcc` on the `PATH`. When that command was missing or broken, sessions
+  started without the server and only a short toast at compaction time said so. A new
+  `SessionStart` hook (matcher `startup`) runs `lcc --version` and shows the user one line when
+  it does not run, prints no `lcc <version>` line, or when its major.minor differs from the
+  plugin's. It prints nothing when both agree, when the command takes longer than 5 seconds,
+  and when the `server` option names another server. It runs in the hook's environment, so a
+  `PATH` that differs between hooks and MCP servers is not caught.
+
+### Changed
+
+- **Efficiency baseline updated.**
+  - **What moved:** intake `cost` 1.317 → 2.392, `prefix_share` 0.8940 → 0.8986 and
+    `tokens_out` 17790 → 17784.
+  - **Why:** the dictation intake reads the input sentence by sentence (roles for the brief,
+    speech spans for the receipt). On the maintainer's machine (Python 3.14, best of 7 warm
+    runs, four runs each) the gate's 1,500-note synthetic brief takes 76 to 78 ms against 49 to
+    50 ms before the dictation intake; a 304-word prompt takes 2.58 to 2.62 ms against 2.05 to
+    2.06 ms (best of 50). One `_ASK_CUE` scan now serves both the sentence roles and the ask count, where there
+    were two (`parse_intake` alone: 52 ms → 39 ms on that brief); 50,000 random texts gave the
+    same `parse_intake` result as the two-scan code.
+  - **How:** only the intake entry was edited, with the values `efficiency_gate.py --check`
+    printed in the Python 3.13 CI job of PR #174 before the one-scan change; the other paths
+    were not re-measured.
+
+- **`lcc hint --hook` answers without loading the CLI, and the hints stay the same.**
+  - **Entry point:** the `lcc` console script now starts at `lcc.entry:main`. When the command
+    line is exactly `lcc hint --hook` it runs the hook there; anything else goes to
+    `lcc.cli:cli_main` unchanged. An existing install keeps the old script until it is
+    upgraded or reinstalled (`pip install -e .` for a checkout).
+  - **Lazy imports:** `lcc`, `lcc.relevance` and `lcc.reporting` load their exported names on
+    first use, and the stash module loads the compaction modules (and tiktoken) only in the
+    functions that use them. The hook imports eight lcc modules and no third-party ones;
+    `tests/test_hint_entry.py` fails if that set grows.
+  - **Speed, measured on one Mac** (30 interleaved fresh-process runs per variant against the
+    previous code, a copy of a real stash, a 72-blob session with a 21 MB transcript, caches
+    built; output byte-identical in every run): the median went from 340-352 ms to 90-92 ms
+    per prompt, with and without a hint. About 23 ms of that is Python start-up.
+
+- **`lcc hint` keeps two caches in the stash, and the hints stay the same.**
+  - **Session index:** `put` appends each blob to `<session hash>.ids`, so a hint reads the
+    sidecars of its own session's blobs, not every sidecar in the stash. A missing, torn or
+    never-scanned index falls back to the full scan, which rebuilds it.
+  - **Terms cache:** the first hint that reads a blob writes its casefolded terms to
+    `<sha256>.terms` (0600; the header names the blob, the tokeniser and Unicode versions and
+    the hash of the list).
+    Later prompts read the list instead of tokenising the blob again. The blob is still read
+    and hash-checked, and a damaged or outdated list is rebuilt.
+  - **Retention:** `lcc stash gc --apply` deletes a blob's `.terms` before the blob, orphaned
+    `.terms` files whatever their age, and session indexes unused for `--older-than`.
+  - **Speed, measured on one Mac** (3 interleaved runs against the previous code, in-process, caches
+    built; hints byte-identical in every run): a real stash of 786 blobs with a 72-blob session
+    went from 37-38 ms to 8-9 ms per prompt; a synthetic session at the caps (300 blobs, 8 MB)
+    from 356-370 ms to 55 ms, and one four times larger from 357-369 ms to 86-96 ms. The first
+    prompt that has to build the caches is slower: 47-51 ms instead of 39-40 ms on the real
+    stash, 508-526 ms instead of 368-378 ms at the caps. Python start-up (about 0.2 s) is not
+    included.
+
+### Fixed
+
+- **Claude Code plugin: the early-compaction guard no longer counts `prompt_snapshot`
+  records.** Claude Code writes the system prompt and tool list to the transcript as a
+  `prompt_snapshot` attachment (230 KB measured), which the last request's usage already
+  covers. The guard added those bytes again, estimated 347k tokens in a 115k context, took
+  it as past 75 % of the window and let every early compaction through.
+
+- **Llama 3.3 and DeepSeek templates: `task_type` and `format_requirements` are neutralized
+  too** (#83). They went into the prompt raw, so a value holding `<|eot_id|>` or `<｜User｜>`
+  could open a new turn on a raw-completion endpoint. All three templates now pass every
+  caller-supplied field through the same neutralization.
+
+- **The test suite no longer writes to the real ledger, request log or stash.** In a shell that
+  exports `LCC_LEDGER=1` or `LCC_REQUEST_LOG=1`, each `pytest` run appended its own rows to
+  `~/.cache/lcc/ledger.jsonl` and to the request log. `tests/conftest.py` now clears both flags
+  and points `LCC_LEDGER_PATH`, `LCC_REQUEST_LOG_DIR` and `LCC_STASH_DIR` at a temporary
+  directory for every test. It also clears `LCC_AUTO_REMOTE` and redirects `LCC_TS_LEDGER`, so
+  `provider="auto"` in a test cannot reach the remote judge or its ledger. Rows already written
+  are not removed.
+
+- **A release tag is checked before anything is published.** `publish.yml` ran on any
+  `v*.*.*` tag without tests. It now runs the CI suite on the tagged commit and stops unless the
+  tag is `v` plus the `pyproject.toml` version. `tests/test_metadata.py` now also compares
+  `package.json`, `server.json`, the marketplace, both `plugins/claude-code` manifests and the
+  `lcc.__version__` fallback with `pyproject.toml`. `plugins/chatgpt/plugin.json` keeps its own
+  version.
+
+- **Claude Code plugin: the objective sent to the judge is the newest real prompt.** With no
+  `question` option and no `/compact` text, the hook joined the last three user messages and
+  kept the first 500 characters. A long older prompt pushed the newest one out, and
+  tag-wrapped messages (`<system-reminder>`, slash-command wrappers) counted as prompts. The
+  newest prompt now comes first in the budget, an older one is added only when it fits whole,
+  and tag-wrapped messages are used only when the session holds nothing else. The arguments
+  of a slash command sit inside such a wrapper, so they are not read as a prompt. A message
+  is tag-wrapped when it opens with a lowercase tag that has a hyphen or an underscore, as
+  Claude Code names its own; a prompt that opens with other markup (`<div>`, `<T>`) is a
+  prompt.
+
+- **stdio MCP server: a stray line no longer makes it stop answering.** A first line that was
+  not JSON (a byte-order mark, a bare `null`, a wrapper's log line) was read as an LSP header,
+  and every later request went unanswered while the process stayed up. Only `Content-Length`
+  and `Content-Type` start a header block now. Any other line is parsed as JSON, a leading
+  byte-order mark is skipped, and a line that is not a request gets a parse error (`-32700`)
+  or an invalid-request error (`-32600`). `ping` returns an empty result; it returned
+  `-32601` (method not found).
+
+- **Remote-judge path (`provider: jev` / `laya`, tool-call mode): four ways to lose content
+  without saying so.** The default `auto` and the `rules` modes are not affected.
+  - A result flagged `is_error` was described to the judge as `ok, N chars` and nothing kept it
+    when the judge scored it low. The note now says `error`, and a flagged failure is kept
+    whatever the answers are (`error_result_kept`).
+  - One missing answer of the pair counted as a low score, so half an answer could drop a call
+    in a pass reported as `judged`. A call now needs both answers; otherwise it is kept as
+    `not_judged_fail_safe` and the pass is `degraded`.
+  - `trim_head_chars: 0` replaced a trimmed result with an empty string. It is now the note
+    line alone.
+  - The report serialized tool input with `\uXXXX` escapes while decisions counted characters,
+    so `chars_*`, `tokens_*` and `reduction_ratio` were overstated for non-ASCII input. This
+    one applies to every provider in tool-call mode.
+
+- **Block mode: cached lexical decisions are no longer replayed as a judge's.** When the judge
+  failed and the lexical scorer stood in, or `auto` ran without a judge, the decisions were
+  cached under the requested provider. The next pass with a judge replayed them as
+  `provider_used: cache`, `judged`, not degraded. A pass with a judge now judges those blocks
+  and warns `cache_lexical_rejudged`, since bytes an earlier pass emitted may change. Without
+  a judge they stay sticky as before.
+
+- **Invariant harness covers the paths it skipped.** The adversarial corpus and the fuzz test
+  ran only `rules` in the `lossless`, `recoverable` and `stashed` modes. They now also run
+  `lossy`, `auto` (specialist-v3) and the judge path with a seeded stand-in, and check that a
+  call and its result always leave together.
+
+## [1.4.0] - 2026-11-07
+
+### Changed
+
+- **Intake category: v3 is now the default model.**
+  - **Previous turn:** v3 reads the agent's last message when it is given. That message is a new
+    optional `previous_turn` in `LccIntake.process`, MCP `intake` and `lcc intake --previous-turn`.
+  - **Training data:** the owner's prompts plus public agent and coding-chat prompts.
+  - **Results:** on other people's prompts v3 is right on 0.70, against v1's 0.30. On the owner's
+    held-out prompts it scored 0.46 against v1's 0.52 and did not pass its non-inferiority test
+    (−0.059 [−0.140, +0.016]). It is the default by a product decision taken after that result.
+  - **Pinning v1:** `LCC_INTAKE_CATEGORY_MODEL=v1` keeps the previous model.
+  - **Display threshold:** 0.5 (v1: 0.45).
+  - **Receipts:** lcc-judge `research/goal-engine-2026-10-04/intake-judge-v3/RESULTS_EXTERNAL.md`
+    and `RESULTS_OWNER.md`.
+- **Efficiency baseline updated.**
+  - **What moved:** intake `prefix_share` 0.9529 → 0.8940 and `tokens_out` 17737 → 17790.
+  - **Why:** v3 adds a category comment at the end of the gate's synthetic brief, where v1 gave
+    none. The byte-identical head is unchanged (3,847 characters with either model); only the
+    output grew.
+  - **How:** only those two deterministic fields were edited, with the values printed by
+    `python benchmarks/efficiency_gate.py --check` with v3 as default. Cost was not re-measured.
+
+### Added
+
+- **`docs/ORCHESTRATION.md`:** how an orchestrating agent passes a handoff packet or stash ids
+  to a `claude -p` or `codex exec` worker, which fetches each output with the lcc MCP `recall`
+  tool. One end-to-end test with each CLI, 2026-11-07.
+
+- **Published numbers are checked against their result files.** `scripts/check_claims.py`
+  renders the benchmark tables in the README, `CACHE_ALIGNMENT.md` and `THRESHOLD_REPLAY.md`
+  from their result JSON and fails when a cell or a table header no longer matches. A row
+  inside an HTML comment does not count. Figures from private sessions are listed as
+  owner-attested, and the check fails if their sentence changes. `tests/test_check_claims.py`
+  runs it in CI.
+
+- **`docs/CONCEPT.md`:** the thesis, the rules every product path keeps, the glossary, and
+  which parts are product and which are research.
+
+- **`CITATION.cff`** for citing lcc in research.
+
+- **Compaction threshold replay.** `benchmarks/research/threshold_replay.py` replays real Claude
+  Code sessions at a compaction threshold of 30 %, 40 % and 60 % and at Claude Code's own, and
+  models the input cost. Cache reads count at 0.1×, and cache writes at each session's own
+  billed price. On 196 of the maintainer's sessions, it estimates that 40 % is the cheapest of
+  the three for the built-in summary, with an input cost 29 % below today's default. These are
+  model estimates from one corpus and one run, not measurements. For lcc's
+  verbatim pass at 40 %, the estimate is 9 % below the default. This assumes a cut of 25 %; the
+  pass itself was not replayed. At the default, the replay comes to a median 0.89 of the real
+  input bill.
+  Results and limits: [`THRESHOLD_REPLAY.md`](benchmarks/research/THRESHOLD_REPLAY.md).
+
+- **Claude Code plugin: early compaction is guarded.** With `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`
+  set below 75, the `PreCompact` hook blocks an auto-compaction when less than 25 % of the context
+  is tool output lcc could stash. On such a session the built-in summary would lose detail while
+  the window still has room. Claude Code retries on the next turn. The guard never blocks a manual
+  `/compact`, and never at or above 75 % of the window, counting the last request's usage plus the
+  UTF-8 bytes added since. The window is never taken larger than the model's: 200k until a larger
+  request has succeeded. A PDF or a local error since the last request stands the guard down.
+  This stays clear of Claude Code's own threshold (about 33k tokens under the window) and of
+  overflow recovery, where a block would fail the request.
+
+- **`lcc recall --file`: is the file still what this output showed?** A recalled file read is
+  what the file held when it was read. `--file PATH` (MCP: `file`) compares it with the file now,
+  numbered reads line by line, and says `still matches`, `differs (3 of 120 lines)`, `no longer
+  exists` or `could not be compared`. The note goes to stderr, so stdout stays the exact bytes; MCP
+  returns counts only, never the file's content, and takes an absolute path only. An empty output
+  matches only an empty file.
+
+- **`lcc handoff`: a packet for the next agent.** From a Claude Code session, a Codex rollout or
+  a JSON transcript it writes `.lcc/handoff/<sha12>.md`. The packet holds the user's first and
+  latest requests, the files edited and read, the last tool error, and the stashed outputs the
+  session points at. Every text is quoted verbatim and every stash id is checked against its
+  sha256. Secrets are masked, and there is no clock: the same input gives the same file. See
+  docs/HANDOFF.md.
+
+- **Recall hints, opt-in: `lcc hint`.** When a new prompt names something that sits in a
+  stashed output, the agent gets one line with its `lcc recall <id>`. In the LongHealth v1 pilot
+  the model rarely recalled on its own, and this targets that loss.
+  - Candidates: the transcript's pointers (last 16 MB) plus the session's stashed outputs.
+  - Matching: lexical, deterministic and offline. At most 2 hints per prompt, a 1.5× gap over the
+    best candidate left out, and an id hinted twice in a session is muted.
+  - `--hook` answers a Claude Code `UserPromptSubmit` event and never fails the prompt.
+  - Cost: about 0.27 s per prompt on the maintainer's machine.
+  - On 50 real stashed outputs with synthetic prompts, the top hint was right 50 of 50. That shows
+    the matcher works, not that hints help. See docs/CLAUDE_CODE.md.
+
+- **Context fill in the statusline.** `scripts/statusline.mjs` appends `ctx N% of SIZE` from
+  Claude Code's `context_window.used_percentage`, and `/compact suggested` from 30 %
+  (`LCC_SUGGEST_COMPACT_AT`, `0` turns it off). It needs no ledger and only suggests: it never
+  compacts. docs/CLAUDE_CODE.md shows how to have Claude Code compact on its own at 40 % with
+  its `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` setting. The cost effect of compacting that early is not
+  measured.
+- **docs/COMPACT_EARLIER.md.** The same 30/40 rule for every agent tool. For Claude Code,
+  Codex CLI, Gemini CLI, Aider, OpenCode, Cline and Cursor it lists where the context fill is
+  shown and which native setting compacts earlier, with sources read on 2026-11-06. Where a tool
+  documents neither, the table says so.
+
+- **Head stash pointer, opt-in.** `--stash-pointer head` (CLI) and `stash_pointer: "head"` (MCP),
+  with `--rules-mode stashed`, write the lean fields with the first line replaced by the first 160
+  characters across lines. The LongHealth v1 pilot showed why: every record opens with a
+  salutation, so `lean` said nothing about whom a removed record was about, and in half of the
+  sessions where the target patient was stashed the model never recalled. Head pointers named the
+  right patient in 115 of 115 stashed records there. Cost on 8 real sessions: +35 tokens per
+  pointer over `plain`. Default stays `plain`. See docs/TOOL_CALLS.md.
+
+- **LongHealth v1, a pre-registered study on public clinical records, `benchmarks/research/longhealth-v1/`.**
+  Every number in `docs/EVIDENCE.md` comes from the maintainer's own sessions. This study runs on LongHealth,
+  20 fictional patients that anyone can download.
+  - **Pre-registration:** `PROTOCOL.md` declared the arms, gates, hypotheses and budget before the pilot. Two
+    amendments after the pilot froze it, with lcc pinned at `17d9595`, before any set-D call.
+  - **Code and pilot:** `longhealth_v1.py` builds, compacts, runs and scores the sessions. `PILOT.md` reports the
+    pilot that led to the head pointer.
+  - **Set D:** 18 patients, run with head pointers. Every validity gate passed.
+  - **H1 passed:** `stashed` + `recall` scored 0.889 on answerable questions against 0.887 for full context
+    (+0.1 points, 95% CI −1.9 to +2.1, margin −5).
+  - **H2 failed:** on exact values it beat the generic summary (+10.8) but not the clinical summary (+1.4, CI
+    −1.2 to +4.1).
+  - **Verifier:** it cost 8.4 points.
+  - **Scope:** one run, one answerer model. These are that run's numbers, not general behaviour; the owner's
+    evidence check labels them inferred until they are replicated. Results and limits are in `RESULTS.md`.
+
+### Fixed
+
+- **`recoverable` mode kept a bare first `Output:` line out of the comparison.** With no Codex
+  exec header above it, that line is the output's own content, but it was dropped as if it closed
+  a header. A ranged read such as `sed -n '1,3p'` then looked a line short and was kept instead
+  of replaced by a pointer.
+- **JSONL records holding U+2028 or U+0085 were dropped.** `lcc compact --mode tool-calls` split
+  Claude Code and Codex JSONL with `str.splitlines()`, which also breaks at those characters.
+  They can sit unescaped inside JSON strings, so any record that held one was cut in two and
+  skipped. It now splits at `\n` only.
+- **Codex no longer warns on the plugin's hooks file.** Codex parses each hooks file with a strict
+  schema (`description` and `hooks` only), so `hooks/hooks.json` with Claude Code's top-level
+  `modules` printed "failed to parse plugin hooks config … unknown field modules" and Codex
+  skipped the whole file. No lcc hook ran there; the MCP server was unaffected. The plugin now ships
+  `.codex-plugin/plugin.json` with `"hooks": {}`, which replaces Codex's default `hooks/hooks.json`
+  lookup. Claude Code's `hooks/hooks.json` is unchanged. `test/plugin-manifests.test.mjs` pins both
+  and checks the two manifests carry the same version.
+
 ## [1.3.0] - 2026-10-31
 
 ### Added
@@ -1074,7 +1398,8 @@ response verification — those remain roadmap items (see `docs/roadmap.md`).
   `CODE_OF_CONDUCT.md`, the `docs/` set (architecture, evaluation, roadmap, release, ADRs),
   examples, and agent guidance (`CLAUDE.md`, `AGENTS.md`).
 
-[Unreleased]: https://github.com/lucasmartins-ai/lcc/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/lucasmartins-ai/lcc/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.0.0...v1.1.0
