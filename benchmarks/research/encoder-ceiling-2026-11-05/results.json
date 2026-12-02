@@ -1,0 +1,305 @@
+{
+ "schema": "encoder-ceiling-2026-11-05/test",
+ "tag": "INFERIDO (rule-based next-action labels)",
+ "freeze_sha256": "3cc48d16d958b2c84d914f3e13cfb609e7e9d3eac330a01c24cb89447f4990ba",
+ "chosen": {
+  "enc_feat": {
+   "lr": 0.0003,
+   "alpha": 0.5,
+   "recall": 0.8937,
+   "all_kept": 0.4374
+  },
+  "feat": {
+   "lr": 0.001,
+   "alpha": 0.5,
+   "recall": 0.8964,
+   "all_kept": 0.4397
+  }
+ },
+ "population": {
+  "items": 1162,
+  "groups": 97,
+  "per_source": {
+   "claude": 1146,
+   "hermes": 16
+  },
+  "goal_shared_items": 74,
+  "candidates": 491983,
+  "used_candidates": 55726
+ },
+ "curves": {
+  "enc_feat": {
+   "auc": {
+    "recall": 0.8932,
+    "all_kept": 0.3578,
+    "ev_cov": 0.9451
+   },
+   "30": {
+    "recall": 0.9184,
+    "all_kept_k": 303,
+    "n": 1162,
+    "all_kept": 0.2608,
+    "all_kept_wilson95": [
+     0.2363,
+     0.2868
+    ],
+    "ev_cov": 0.9537,
+    "removed_median": 0.3026
+   },
+   "60": {
+    "recall": 0.6943,
+    "all_kept_k": 105,
+    "n": 1162,
+    "all_kept": 0.0904,
+    "all_kept_wilson95": [
+     0.0752,
+     0.1082
+    ],
+    "ev_cov": 0.8532,
+    "removed_median": 0.6038
+   }
+  },
+  "feat": {
+   "auc": {
+    "recall": 0.8909,
+    "all_kept": 0.3599,
+    "ev_cov": 0.9413
+   },
+   "30": {
+    "recall": 0.9143,
+    "all_kept_k": 312,
+    "n": 1162,
+    "all_kept": 0.2685,
+    "all_kept_wilson95": [
+     0.2438,
+     0.2947
+    ],
+    "ev_cov": 0.9494,
+    "removed_median": 0.3028
+   },
+   "60": {
+    "recall": 0.6921,
+    "all_kept_k": 112,
+    "n": 1162,
+    "all_kept": 0.0964,
+    "all_kept_wilson95": [
+     0.0807,
+     0.1147
+    ],
+    "ev_cov": 0.846,
+    "removed_median": 0.6037
+   }
+  },
+  "v3": {
+   "auc": {
+    "recall": 0.8872,
+    "all_kept": 0.3835,
+    "ev_cov": 0.9451
+   },
+   "30": {
+    "recall": 0.9105,
+    "all_kept_k": 341,
+    "n": 1162,
+    "all_kept": 0.2935,
+    "all_kept_wilson95": [
+     0.268,
+     0.3203
+    ],
+    "ev_cov": 0.9531,
+    "removed_median": 0.3025
+   },
+   "60": {
+    "recall": 0.6932,
+    "all_kept_k": 118,
+    "n": 1162,
+    "all_kept": 0.1015,
+    "all_kept_wilson95": [
+     0.0855,
+     0.1203
+    ],
+    "ev_cov": 0.8573,
+    "removed_median": 0.6032
+   }
+  },
+  "recency": {
+   "auc": {
+    "recall": 0.7994,
+    "all_kept": 0.2806,
+    "ev_cov": 0.8991
+   },
+   "30": {
+    "recall": 0.8088,
+    "all_kept_k": 237,
+    "n": 1162,
+    "all_kept": 0.204,
+    "all_kept_wilson95": [
+     0.1818,
+     0.2281
+    ],
+    "ev_cov": 0.9046,
+    "removed_median": 0.3027
+   },
+   "60": {
+    "recall": 0.5795,
+    "all_kept_k": 109,
+    "n": 1162,
+    "all_kept": 0.0938,
+    "all_kept_wilson95": [
+     0.0784,
+     0.1119
+    ],
+    "ev_cov": 0.7798,
+    "removed_median": 0.6034
+   }
+  }
+ },
+ "by_source": {
+  "claude": {
+   "n": 1146,
+   "enc_feat": {
+    "recall": 0.8926,
+    "all_kept": 0.3547
+   },
+   "feat": {
+    "recall": 0.8905,
+    "all_kept": 0.3563
+   },
+   "v3": {
+    "recall": 0.8865,
+    "all_kept": 0.3788
+   },
+   "recency": {
+    "recall": 0.7997,
+    "all_kept": 0.2797
+   }
+  },
+  "hermes": {
+   "n": 16,
+   "enc_feat": {
+    "recall": 0.9343,
+    "all_kept": 0.5781
+   },
+   "feat": {
+    "recall": 0.9228,
+    "all_kept": 0.6146
+   },
+   "v3": {
+    "recall": 0.9338,
+    "all_kept": 0.7188
+   },
+   "recency": {
+    "recall": 0.7753,
+    "all_kept": 0.3437
+   }
+  }
+ },
+ "bootstrap": {
+  "H1": {
+   "recall": {
+    "mean": 0.0061,
+    "ci95": [
+     0.0021,
+     0.0105
+    ]
+   },
+   "all_kept": {
+    "mean": -0.0257,
+    "ci95": [
+     -0.0394,
+     -0.0119
+    ]
+   }
+  },
+  "H2": {
+   "recall": {
+    "mean": 0.0023,
+    "ci95": [
+     -0.0018,
+     0.0071
+    ]
+   },
+   "all_kept": {
+    "mean": -0.0021,
+    "ci95": [
+     -0.0135,
+     0.013
+    ]
+   }
+  },
+  "H3": {
+   "recall": {
+    "mean": 0.0038,
+    "ci95": [
+     0.0002,
+     0.0068
+    ]
+   },
+   "all_kept": {
+    "mean": -0.0237,
+    "ci95": [
+     -0.0346,
+     -0.0138
+    ]
+   }
+  }
+ },
+ "verdict": {
+  "H1": "no gain shown",
+  "H2": "no gain shown",
+  "H3": "no gain shown"
+ },
+ "guard_goal_shared_recall": {
+  "boot_vs_v3": {
+   "enc_feat": {
+    "mean": 0.003,
+    "ci95": [
+     -0.0012,
+     0.0072
+    ]
+   },
+   "feat": {
+    "mean": 0.0138,
+    "ci95": [
+     0.0069,
+     0.0211
+    ]
+   }
+  },
+  "ok": {
+   "enc_feat": true,
+   "feat": true
+  },
+  "auc": {
+   "enc_feat": 0.9583,
+   "feat": 0.9692,
+   "v3": 0.9553
+  }
+ },
+ "hypotheses_passed": {
+  "H1": false,
+  "H2": false,
+  "H3": false
+ },
+ "decision": "the encoder path closes; the owner's deterministic fallback",
+ "edge_suite": {
+  "v3": {
+   "30": 28,
+   "50": 23,
+   "70": 20,
+   "n": 35
+  },
+  "enc_feat": {
+   "30": 23,
+   "50": 19,
+   "70": 17,
+   "n": 35
+  },
+  "feat": {
+   "30": 23,
+   "50": 20,
+   "70": 19,
+   "n": 35
+  }
+ },
+ "note": "all-eligible population equals the primary one: no held-out item is content-linked to train/dev"
+}

@@ -8,14 +8,30 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **`lcc intake` cuts what a dictation says to someone else, and lists the real asks.**
+  Three layers, each measured on a synthetic benchmark whose answer is known by construction
+  ([protocol and results](benchmarks/research/intake-dictation-v1/RESULTS.md)):
+  fixed rules cut a closed list of asides ("Te amo.", "Coming, honey!"), self-corrections
+  ("na sexta, não, quer dizer, na segunda" keeps "na segunda"), repeated starts and cut-off
+  words; the brief now lists every ask, constraint and context sentence verbatim with its spans
+  in the raw input (`brief.asks`, report `extract`), and readiness questions follow the input's
+  language. `--judge-roles` (opt-in, Jev, feature `lcc_intake_roles` in
+  [docs/JEV.md](docs/JEV.md)) also cuts asides outside the list at p >= 0.9 and keeps everything
+  when Jev is missing or fails. Every cut is in the receipt, and `rebuild_input` gives the raw
+  input back byte for byte. A dictated "talvez"/"maybe" no longer counts as ambiguity, and a
+  constraint sentence no longer counts as one more ask.
+
 - **`lcc setup`: Claude Code runs lcc on its own.** One command writes what the guide asked
-  for by hand in `~/.claude/settings.json`: compaction at 40 % of the auto-compact window
-  (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, `--compact-at` for another value), the function-hook flag,
+  for by hand in `~/.claude/settings.json`: the function-hook flag,
   the plugin's `provider: rules` with `rulesMode: stashed`, permission for its two tools, the
   recall-hint hook and the handoff offer below. Without `--apply` it only lists the changes.
   It keeps every other setting, leaves the original at `settings.json.before-lcc-setup`, and
-  refuses a file that is not a JSON object or that changed while it ran.
-  [Guide](docs/CLAUDE_CODE.md#one-command-lcc-setup).
+  refuses a file that is not a JSON object or that changed while it ran. It writes no
+  compaction threshold unless `--compact-at N` names one, and refuses N when N % of the
+  auto-compact window (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else 200k) is under 150k tokens. An
+  override already in the file under 150k is removed. An earlier build wrote 40 by default:
+  next to a 300k window that is 120k, about a session's fixed load, and Claude Code compacted
+  8 times in 10 minutes. [Guide](docs/CLAUDE_CODE.md#one-command-lcc-setup).
 
 - **`lcc handoff --latest` and the offer at session start.** `--latest` hands off the most
   recently written Claude Code session or Codex rollout of the current directory, so the path
@@ -54,6 +70,20 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- **Efficiency baseline updated.**
+  - **What moved:** intake `cost` 1.317 → 2.392, `prefix_share` 0.8940 → 0.8986 and
+    `tokens_out` 17790 → 17784.
+  - **Why:** the dictation intake reads the input sentence by sentence (roles for the brief,
+    speech spans for the receipt). On the maintainer's machine (Python 3.14, best of 7 warm
+    runs, four runs each) the gate's 1,500-note synthetic brief takes 76 to 78 ms against 49 to
+    50 ms before the dictation intake; a 304-word prompt takes 2.58 to 2.62 ms against 2.05 to
+    2.06 ms (best of 50). One `_ASK_CUE` scan now serves both the sentence roles and the ask count, where there
+    were two (`parse_intake` alone: 52 ms → 39 ms on that brief); 50,000 random texts gave the
+    same `parse_intake` result as the two-scan code.
+  - **How:** only the intake entry was edited, with the values `efficiency_gate.py --check`
+    printed in the Python 3.13 CI job of PR #174 before the one-scan change; the other paths
+    were not re-measured.
+
 - **`lcc hint --hook` answers without loading the CLI, and the hints stay the same.**
   - **Entry point:** the `lcc` console script now starts at `lcc.entry:main`. When the command
     line is exactly `lcc hint --hook` it runs the hook there; anything else goes to
@@ -88,6 +118,12 @@ All notable changes to this project are documented here. The format is based on
     included.
 
 ### Fixed
+
+- **Claude Code plugin: the early-compaction guard no longer counts `prompt_snapshot`
+  records.** Claude Code writes the system prompt and tool list to the transcript as a
+  `prompt_snapshot` attachment (230 KB measured), which the last request's usage already
+  covers. The guard added those bytes again, estimated 347k tokens in a 115k context, took
+  it as past 75 % of the window and let every early compaction through.
 
 - **Llama 3.3 and DeepSeek templates: `task_type` and `format_requirements` are neutralized
   too** (#83). They went into the prompt raw, so a value holding `<|eot_id|>` or `<｜User｜>`

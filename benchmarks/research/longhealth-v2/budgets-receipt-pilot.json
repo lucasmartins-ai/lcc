@@ -1,0 +1,157 @@
+{
+ "set": "pilot",
+ "b_primary": 0.32,
+ "b_secondary": 0.11,
+ "sessions": {
+  "patient_03__ans_early": {
+   "T": 23591,
+   "base_tokens": 32780,
+   "c_prime_tokens": 34062,
+   "P": 1282,
+   "h": 26,
+   "by_b": {
+    "0.32": {
+     "N": 7550,
+     "M": 7524,
+     "W": 5643,
+     "recall_budget": 6268,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    },
+    "0.11": {
+     "N": 2596,
+     "M": 2570,
+     "W": 1928,
+     "recall_budget": 1314,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    }
+   }
+  },
+  "patient_03__ans_late": {
+   "T": 29253,
+   "base_tokens": 23381,
+   "c_prime_tokens": 25160,
+   "P": 1779,
+   "h": 25,
+   "by_b": {
+    "0.32": {
+     "N": 9361,
+     "M": 9336,
+     "W": 7002,
+     "recall_budget": 7582,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    },
+    "0.11": {
+     "N": 3218,
+     "M": 3193,
+     "W": 2395,
+     "recall_budget": 1439,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    }
+   }
+  },
+  "patient_03__unans": {
+   "T": 30032,
+   "base_tokens": 22646,
+   "c_prime_tokens": 24286,
+   "P": 1640,
+   "h": 25,
+   "by_b": {
+    "0.32": {
+     "N": 9611,
+     "M": 9586,
+     "W": 7190,
+     "recall_budget": 7971,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    },
+    "0.11": {
+     "N": 3304,
+     "M": 3279,
+     "W": 2459,
+     "recall_budget": 1664,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    }
+   }
+  },
+  "patient_05__ans_early": {
+   "T": 14315,
+   "base_tokens": 38420,
+   "c_prime_tokens": 39270,
+   "P": 850,
+   "h": 26,
+   "by_b": {
+    "0.32": {
+     "N": 4581,
+     "M": 4555,
+     "W": 3416,
+     "recall_budget": 3731,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    },
+    "0.11": {
+     "N": 1575,
+     "M": 1549,
+     "W": 1162,
+     "recall_budget": 725,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    }
+   }
+  },
+  "patient_05__ans_late": {
+   "T": 21254,
+   "base_tokens": 32627,
+   "c_prime_tokens": 33906,
+   "P": 1279,
+   "h": 25,
+   "by_b": {
+    "0.32": {
+     "N": 6802,
+     "M": 6777,
+     "W": 5083,
+     "recall_budget": 5523,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    },
+    "0.11": {
+     "N": 2338,
+     "M": 2313,
+     "W": 1735,
+     "recall_budget": 1059,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    }
+   }
+  },
+  "patient_05__unans": {
+   "T": 28646,
+   "base_tokens": 26822,
+   "c_prime_tokens": 28188,
+   "P": 1366,
+   "h": 26,
+   "by_b": {
+    "0.32": {
+     "N": 9167,
+     "M": 9141,
+     "W": 6856,
+     "recall_budget": 7801,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    },
+    "0.11": {
+     "N": 3152,
+     "M": 3126,
+     "W": 2344,
+     "recall_budget": 1786,
+     "pointer_exceeds_N": false,
+     "overhead_exceeds_N": false
+    }
+   }
+  }
+ }
+}

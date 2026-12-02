@@ -33,6 +33,8 @@ from functools import lru_cache
 from importlib import resources
 from typing import TYPE_CHECKING, Any
 
+from lcc import _rust_accel
+
 if TYPE_CHECKING:
     from lcc.relevance.transcript import TranscriptMessage
 
@@ -372,6 +374,11 @@ def featurize(goal: str, texts: Sequence[str], meta: Sequence[BlockMeta]) -> lis
     n = len(texts)
     if len(meta) != n:
         raise ValueError("featurize needs one BlockMeta per block")
+    if n == 0:
+        return []
+    accel = _rust_accel.specialist_featurize(goal, texts, meta)
+    if accel is not None:
+        return accel
     lcc = _mechanical(goal, texts)
     bodies = [HEADER_RE.sub("", t).strip() for t in texts]
     chars = [float(max(1, len(t))) for t in texts]
@@ -550,8 +557,22 @@ class SpecialistJudge:
             else:
                 raise SpecialistModelError(f"unknown member kind {member['kind']!r}")
         self.n_members = len(self._lr) + len(self._gbdt)
+        self._is_builtin_v3 = False
+        self._builtin_params: tuple[float, int, int, float] | None = None
+
+    def _matches_builtin_params(self) -> bool:
+        return self._is_builtin_v3 and self._builtin_params == (
+            self.alpha,
+            self.k_goal,
+            self.k_err,
+            self.bonus,
+        )
 
     def raw(self, rows: list[list[float]]) -> list[float]:
+        if self._is_builtin_v3 and rows:
+            accel = _rust_accel.specialist_raw(rows, expected_sha256=MODEL_SHA256)
+            if accel is not None:
+                return accel
         n = len(rows)
         out = [0.0] * n
         for mu, sd, beta, b0 in self._lr:
@@ -622,6 +643,14 @@ class SpecialistJudge:
         """
         if not texts:
             return [], []
+        if len(meta) != len(texts):
+            raise ValueError("featurize needs one BlockMeta per block")
+        if self._matches_builtin_params():
+            accel = _rust_accel.specialist_score_and_floor(
+                goal, texts, meta, expected_sha256=MODEL_SHA256
+            )
+            if accel is not None:
+                return accel
         return self._scored(featurize(goal, texts, meta))
 
 
@@ -638,7 +667,10 @@ def load_judge() -> SpecialistJudge:
             f"specialist model sha256 mismatch: got {digest[:12]}, expected {MODEL_SHA256[:12]}"
         )
     try:
-        return SpecialistJudge(json.loads(data))
+        judge = SpecialistJudge(json.loads(data))
+        judge._is_builtin_v3 = True
+        judge._builtin_params = (judge.alpha, judge.k_goal, judge.k_err, judge.bonus)
+        return judge
     except SpecialistModelError:
         raise
     except (ValueError, KeyError, TypeError) as exc:

@@ -2265,8 +2265,9 @@ def setup_cmd(
         "--compact-at",
         min=1,
         max=100,
-        help="Percent of the auto-compact window at which Claude Code compacts on its own "
-        "(30-40 suggested). Default: the value already in the file, else 40.",
+        help="Percent of the auto-compact window (CLAUDE_CODE_AUTO_COMPACT_WINDOW, else 200k) "
+        "at which Claude Code compacts on its own. Refused under 150k tokens. Default: none "
+        "written; one already in the file stays unless it is under 150k tokens.",
     ),
     settings: Path | None = typer.Option(
         None,
@@ -2278,15 +2279,15 @@ def setup_cmd(
         False, "--apply", help="Write. Without it setup only lists what it would change."
     ),
 ) -> None:
-    """Set Claude Code up so lcc runs on its own: compaction at 40 % of the window, removed
-    outputs stashed, recall hints on each prompt and the previous session offered at start."""
+    """Set Claude Code up so lcc runs on its own: verbatim compaction, removed outputs stashed,
+    recall hints on each prompt and the previous session offered at start."""
     from lcc.claude_setup import SetupError, load, plan, plugin_enabled, write
 
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     path = settings or home / "settings.json"
     try:
         current, raw = load(path)
-        new, changes = plan(current, compact_at)
+        new, changes = plan(current, compact_at, dict(os.environ))
         if not plugin_enabled(current):
             sys.stderr.write(
                 "note: the lcc plugin is not enabled here. Install it with\n"
@@ -2497,6 +2498,14 @@ def intake_cmd(
         "--previous-turn",
         help="The agent's last message before this input; the category reads its last 600 chars.",
     ),
+    judge_roles: bool = typer.Option(
+        False,
+        "--judge-roles",
+        help=(
+            "Opt in to the Jev judgment of each sentence (sends the text to TypeSafe): cuts "
+            "sentences said to someone else, with p(aside) >= 0.9; keeps everything if Jev fails."
+        ),
+    ),
 ) -> None:
     """Analyze raw, unstructured, or voice prompt input, structure intent, and compile with LCC."""
     from lcc.intake import LccIntake, ReadinessState
@@ -2517,6 +2526,7 @@ def intake_cmd(
         enable_relevance=enable_relevance,
         relevance_threshold=relevance_threshold,
         relevance_provider=relevance_provider,
+        judge_roles=judge_roles,
     )
     result = pipeline.process(
         raw_input=raw_text,
@@ -2546,8 +2556,11 @@ def intake_cmd(
             "intent": result.parsed.intent,
             "questions": result.parsed.questions,
             "assumptions": result.parsed.assumptions,
+            "lang": result.parsed.lang,
             "brief": asdict(result.parsed.brief),
+            "extract": [asdict(item) for item in result.extract],
             "speech": speech_receipt(result),
+            "roles": asdict(result.roles) if result.roles else None,
             "compression": asdict(result.compression) if result.compression else None,
             "relevance": relevance_report_to_dict(result.relevance.report)
             if result.relevance
@@ -2593,6 +2606,12 @@ def intake_cmd(
             f"{len(cleaning.removals)} span(s), {cleaning.removed_chars} chars removed"
             + (" (listed below)" if cleaning.removals else ""),
         )
+    if result.roles is not None:  # --judge-roles: say when Jev did not judge, report or not
+        roles = result.roles
+        status = f"{roles.provider}, {len(roles.asides)} aside(s) cut"
+        if roles.degraded:
+            status = f"[yellow]degraded[/yellow]: {escape('; '.join(roles.warnings))}"
+        table.add_row("Jev Roles", status)
     table.add_row("Target Model", model)
     table.add_row("Template", template)
 

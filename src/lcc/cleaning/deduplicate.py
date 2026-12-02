@@ -7,6 +7,7 @@ import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
+from lcc import _rust_accel
 from lcc.cleaning.normalize import _extract_protected_regions
 from lcc.schemas import DedupMetrics
 
@@ -99,6 +100,26 @@ def deduplicate_paragraphs(
     This is safe cleaning, not summarization: no paragraph is ever shortened or rewritten.
     Line endings are normalized to LF first, so CRLF input is handled correctly.
     """
+    accel = _rust_accel.deduplicate_paragraphs(
+        text,
+        remove_near_duplicates,
+        similarity_threshold,
+        min_near_dup_chars,
+        NEAR_DUP_CHAR_BUDGET,
+    )
+    if accel is not None:
+        out_text, before, after, exact_removed, near_removed, exhausted = accel
+        return DedupResult(
+            text=out_text,
+            metrics=DedupMetrics(
+                paragraphs_before=before,
+                paragraphs_after=after,
+                duplicates_removed=exact_removed,
+                near_duplicates_removed=near_removed,
+            ),
+            near_duplicate_budget_exhausted=exhausted,
+        )
+
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     paragraphs = _paragraphs(text)
     before = len(paragraphs)
