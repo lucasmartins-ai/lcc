@@ -6,7 +6,21 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-03
+
 ### Added
+
+- **Gemini CLI saved-chat reader** (#133). `lcc.gemini_history.from_gemini_cli` converts Gemini CLI
+  saved chats (JSONL log and legacy JSON snapshot; verified against Gemini CLI core 0.66.0) into
+  lcc's transcript shape, replaying message updates, `$patch` edits and `$rewindTo` rollbacks while
+  keeping tool calls paired by id. `lcc measure-session` auto-detects JSONL chats.
+  [docs/GEMINI_CLI.md](docs/GEMINI_CLI.md).
+
+- **Optional Rust accelerator and standalone `lcc-rs` binary** (#193). Building from a clone with
+  `cargo build --release --manifest-path rust/Cargo.toml` produces the standalone `lcc-rs` CLI
+  (`dedupe`, `score-specialist`, `optimize`) and a shared library that `src/lcc/_rust_accel.py`
+  loads over `ctypes` from `rust/target/release` (or `LCC_RUST_LIB`). Without the library, or with
+  `LCC_DISABLE_RUST=1`, lcc runs the pure-Python paths. The Python wheel does not ship the binary.
 
 - **`lcc intake` cuts what a dictation says to someone else, and lists the real asks.**
   Three layers, each measured on a synthetic benchmark whose answer is known by construction
@@ -48,11 +62,29 @@ All notable changes to this project are documented here. The format is based on
   concept DOI [10.5281/zenodo.24038393](https://doi.org/10.5281/zenodo.24038393), which resolves to the latest
   version; 1.4.0 is [10.5281/zenodo.24038394](https://doi.org/10.5281/zenodo.24038394).
 
-- **LongHealth v2 protocol (draft, not approved).**
-  [`benchmarks/research/longhealth-v2/PROTOCOL.md`](benchmarks/research/longhealth-v2/PROTOCOL.md) pre-registers
-  what v1 lacks: `stashed` + `recall` against retrieval (RAG) over the same records, a capped stash against a
-  clinical summary given the same token budget, and a rerun of H1.
-  v1's verdicts are unchanged, and nothing runs until the owner approves the routes and caps.
+- **LongHealth v2 results and LongHealth v1 S6 replication** (#172, #195, #198).
+  - **LongHealth v2 (`benchmarks/research/longhealth-v2/RESULTS.md`):** pre-registered set D run
+    over 54 sessions (18 patients, all primary gates V1–V8 passed, 0 sessions dropped). H4 passed
+    (`stashed_t` beat `MedCPT rag_t` on answerable questions by +3.61 pp on Claude, 95% CI
+    [+1.39, +6.11]; replicated on GPT-6.1-sol at +5.57 pp, 95% CI [+3.47, +7.64]; `gateClaim`:
+    PASS). H5 (`stashed_t` vs `full_t` rerun: −0.14 pp, 95% CI [−1.81, +1.39]) and H6
+    (`stashed_tN` vs matched-budget `summary_m32` at `b = 0.32`: +1.06 pp, 95% CI [−4.71, +8.57])
+    returned `BLOCK` from `gateClaim` and carry the `INFERIDO` label.
+  - **LongHealth v1 S6 (`benchmarks/research/longhealth-v1/RESULTS.md`):** second answerer
+    (`gpt-6.1-sol` via `codex-cli`) on 53 D sessions: `stashed_t` minus `full_t` on answerable
+    questions is −0.4 pp (95% CI [−1.9, +1.0], `INFERIDO`).
+
+- **Public agent-trajectory and real-dictation research studies** (#190, #197, #199).
+  - **`agent-trajectories-v1` (`benchmarks/research/agent-trajectories-v1/RESULTS.md`):** Part A
+    byte-level checks on 24,100 public SWE-smith trajectories (9,116 with tool calls) found 0
+    violations of A1–A4 for `lossless` (1.8% reduction) and `stashed` (16.4% on sessions with tool
+    calls; 5.8% across all 24,100; `MEDIDO`). `auto` changed its own output on rerun (A4) in 2,009
+    sessions (`MEDIÇÃO PONTUAL`). The study stopped after Part B pilots, so H1 has no verdict.
+  - **`intake-objective-v1` and `intake-distill-v1`:** real-dictation studies with negative results
+    recorded in [`benchmarks/research/intake-objective-v1/RESULTS.md`](benchmarks/research/intake-objective-v1/RESULTS.md)
+    and [`benchmarks/research/intake-distill-v1/RESULTS.md`](benchmarks/research/intake-distill-v1/RESULTS.md)
+    (on `intake-distill-v1` test set T, n = 68, both H1 and H2 failed and the blind judge preferred
+    raw input 44 to 24).
 
 - **Nightly timing test for recall hints.** `tests/test_recall_hints_timing.py` (`LCC_TIMING=1`,
   in the nightly workflow) stashes a session at the hint caps and one four times larger. The
@@ -69,6 +101,12 @@ All notable changes to this project are documented here. The format is based on
   `PATH` that differs between hooks and MCP servers is not caught.
 
 ### Changed
+
+- **Deterministic relevance fast paths** (#196). The relationship pass reuses the pre-built graph
+  instead of calling `build_graph()` a second time, skips the empty `count_tokens` probe and
+  neighbourhood hashing when no decisions cache is active, adds an ASCII fast path in `_terms()`,
+  precomputes LR parameters and unrolls depth-4 GBDT traversal in `specialist`, and uses `bisect`
+  for block overlaps in transcript decisions.
 
 - **Efficiency baseline updated.**
   - **What moved:** intake `cost` 1.317 → 2.392, `prefix_share` 0.8940 → 0.8986 and
@@ -1398,7 +1436,8 @@ response verification — those remain roadmap items (see `docs/roadmap.md`).
   `CODE_OF_CONDUCT.md`, the `docs/` set (architecture, evaluation, roadmap, release, ADRs),
   examples, and agent guidance (`CLAUDE.md`, `AGENTS.md`).
 
-[Unreleased]: https://github.com/lucasmartins-ai/lcc/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/lucasmartins-ai/lcc/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.1.0...v1.2.0

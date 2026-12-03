@@ -6,8 +6,8 @@ authors:
   - given-names: Lucas
     family-names: Martins
     affiliation: LookADev
-version: "1.4.0"
-date-released: "2026-11-07"
+version: "1.5.0"
+date-released: "2026-12-03"
 doi: "10.5281/zenodo.24038393"
 license: MIT
 repository-code: "https://github.com/lucasmartins-ai/lcc"

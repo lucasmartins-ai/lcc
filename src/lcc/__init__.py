@@ -103,7 +103,7 @@ def _version() -> str:
     try:
         return version("local-context-compiler")
     except PackageNotFoundError:  # running from a source tree without an installation
-        return "1.4.0"
+        return "1.5.0"
 
 
 def __getattr__(name: str) -> Any:

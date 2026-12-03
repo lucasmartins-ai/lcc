@@ -10,13 +10,29 @@ lcc cuts what the model does not need, keeps everything else byte for byte, and 
 [![CI](https://github.com/lucasmartins-ai/lcc/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasmartins-ai/lcc/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24038393.svg)](https://doi.org/10.5281/zenodo.24038393)
-[![GitHub stars](https://img.shields.io/github/stars/lucasmartins-ai/lcc?style=social)](https://github.com/lucasmartins-ai/lcc/stargazers)
 
 <img src="https://raw.githubusercontent.com/lucasmartins-ai/lcc/main/demos/stash.gif" alt="lcc measure-session on a 91-message Claude Code session, then lcc compact with the stashed mode, then lcc recall returning the exact lines of a removed file read" width="820">
 
 </div>
 
 <!-- mcp-name: io.github.lucasmartins-ai/lcc -->
+
+## Quick start
+
+```sh
+pip install "local-context-compiler[tiktoken]"   # the CLI is `lcc`
+lcc fetch-tokenizer                               # once: exact token counts
+lcc measure-session "$(ls -t ~/.claude/projects/*/*.jsonl | head -1)"   # preview your latest session
+lcc setup                                         # preview Claude Code settings; add --apply to write
+```
+
+`measure-session` reads your latest Claude Code session offline and prints counts only. It changes
+nothing and sends nothing anywhere. `lcc setup --apply` configures `~/.claude/settings.json` for
+the [Claude Code plugin](#install) (function-hook flag, `provider: rules` with `rulesMode: stashed`,
+tool permissions, recall hints and the session-start handoff offer) and keeps the original at
+`settings.json.before-lcc-setup`. `fetch-tokenizer` is the only lcc command that goes online;
+without it, counts are labelled approximate. The PyPI package is `local-context-compiler`:
+`pip install lcc` installs an unrelated astronomy package.
 
 ## `/compact` vs lcc
 
@@ -43,21 +59,34 @@ from the `stashed` context plus `recall` did as well as with the full context on
 questions about removed content. A `/compact`-style summary of the same sessions got 73% of exact values
 right (our reimplementation of `/compact`, written by Opus); full and verbatim context got 98%.
 
+**Works with** Claude Code (plugin, hooks and session files) · Codex CLI (rollout files, MCP) ·
+Gemini CLI (saved chats) · Aider (chat history, through a Python converter, text only) ·
+any stdio MCP client, such as Cursor or Claude Desktop.
+
+## Features
+
+| What | Command |
+| --- | --- |
+| See what each mode would cut from a session, counts only | `lcc measure-session <session.jsonl> --markdown` |
+| Compact a transcript verbatim, removed outputs stashed | `lcc compact <session.jsonl> -q "<objective>" --mode tool-calls --provider rules --rules-mode stashed -o out.json` |
+| Get a removed output back, hash-checked | `lcc recall <id>` |
+| Find a stashed output by what it holds | `lcc stash search "<terms>"` |
+| List, verify and clean the stash (dry run unless `--apply`) | `lcc stash ls`, `lcc stash verify <session.jsonl>`, `lcc stash gc` |
+| Tell the agent which stashed output a new prompt points at | `lcc hint "<prompt>" --transcript <session.jsonl>` |
+| Write a packet for the next agent: requests, edited files, last error, stash ids | `lcc handoff <session.jsonl>` |
+| Hand off this directory's latest Claude Code or Codex session | `lcc handoff --latest` |
+| Set Claude Code up in one step: plugin options, permissions, hint and handoff hooks | `lcc setup`, then `lcc setup --apply` |
+| See the context fill, with a `/compact` warning from 30 % | statusline `ctx 41% of 200k · /compact suggested` ([setup](docs/CLAUDE_CODE.md#receipt-ledger-and-statusline)) |
+| Ask why each block was kept or dropped | `lcc explain report.json --source notes.md` |
+| Measure a Gemini CLI saved chat | `lcc measure-session ~/.gemini/tmp/<project-id>/chats/session-<id>.jsonl` |
+| Build the optional Rust engine for the deterministic paths, from a clone | `cargo build --release --manifest-path rust/Cargo.toml` |
+
+The Rust build gives a standalone `lcc-rs` binary (`dedupe`, `score-specialist`, `optimize`) and
+a library that an editable install loads from `rust/target/release` when it is there
+(`LCC_RUST_LIB` names another path). Without it, lcc runs the same paths in Python, and `LCC_DISABLE_RUST=1` forces
+that. The wheel does not include it.
+
 ## Install
-
-```sh
-pip install "local-context-compiler[tiktoken]"   # the CLI is `lcc`
-lcc fetch-tokenizer                               # once: exact token counts
-lcc measure-session "$(ls -t ~/.claude/projects/*/*.jsonl | head -1)"   # your latest session
-```
-
-The PyPI package is `local-context-compiler`. `pip install lcc` installs an unrelated astronomy
-package that happens to own that name.
-
-`fetch-tokenizer` downloads tiktoken's encoding files once; it is the only lcc command that goes
-online, and without it counts are labelled approximate. The last line reads your most recent
-Claude Code session, runs the rules modes offline in seconds and prints counts only. Nothing is
-changed and nothing leaves the machine.
 
 **Claude Code plugin** (replaces the `/compact` summary). Function hooks are early access, so
 this needs **Claude Code 2.1.274+ and the flag below**:
@@ -70,7 +99,9 @@ claude plugin install lcc@lcc --config provider=rules --config rulesMode=stashed
 
 Allow `mcp__plugin_lcc_lcc__recall` so the agent can get removed outputs back. When a pass
 fails or removes too little, the plugin hands over to the built-in summary and says so in a
-toast. Details: [Claude Code guide](docs/CLAUDE_CODE.md).
+toast. `lcc setup --apply` writes the flag, the plugin options, both permissions and
+the hint and handoff hooks into `~/.claude/settings.json`, and keeps the original next to it.
+Details: [Claude Code guide](docs/CLAUDE_CODE.md).
 
 **MCP** (Claude Code, Cursor, Claude Desktop, any stdio client):
 
@@ -104,10 +135,9 @@ lcc measure-session ~/.claude/projects/<project>/ --markdown
 ```
 
 It runs every mode on one of your sessions, offline, and prints **counts only**: messages, tool
-calls, tokens before and after, messages kept, time. No text, path or tool output. For exact
-counts, install the `tiktoken` extra and cache its tokenizer once (lcc itself never downloads):
-`python -c "import tiktoken; tiktoken.get_encoding('o200k_base')"`. Otherwise the report says
-`approximate` and why. Paste it in
+calls, tokens before and after, messages kept, time. No text, path or tool output. Run
+`lcc fetch-tokenizer` once for exact counts; otherwise the report says `approximate` and why.
+Paste it in
 [Discussions → Results](https://github.com/lucasmartins-ai/lcc/discussions/categories/results).
 Add `--input-map` to see where the session's billed input goes instead: cache reads and
 writes, and the share taken by tool results, tool-call inputs, injected instructions and the
@@ -194,6 +224,8 @@ pass as not worth it, and the Claude Code plugin keeps the built-in summary.
   [safety model](docs/adr/0014-minimum-sufficient-context.md).
 - `specialist-v3` was trained on Claude Code transcripts. Other agents and plain documents are
   out of distribution; plain text uses `mechanical` unless you opt in to Jev.
+- It does not change other tools' compaction settings. For Codex CLI, Gemini CLI, Aider and the
+  rest, [COMPACT_EARLIER.md](docs/COMPACT_EARLIER.md) lists the native setting to change by hand.
 
 ## Docs
 
@@ -201,13 +233,19 @@ pass as not worth it, and the Claude Code plugin keeps the built-in summary.
 | --- | --- |
 | What lcc is, the glossary, product vs research | [CONCEPT.md](docs/CONCEPT.md) |
 | Five-minute tour of the CLI | [QUICKSTART.md](docs/QUICKSTART.md) |
-| Claude Code plugin | [CLAUDE_CODE.md](docs/CLAUDE_CODE.md) |
+| Claude Code plugin, `lcc setup`, statusline, recall hints | [CLAUDE_CODE.md](docs/CLAUDE_CODE.md) |
 | MCP server | [MCP.md](docs/MCP.md) |
 | Tool-call compaction and rules modes | [TOOL_CALLS.md](docs/TOOL_CALLS.md) |
+| Handing a session to the next agent | [HANDOFF.md](docs/HANDOFF.md) |
+| Compacting earlier in each agent tool | [COMPACT_EARLIER.md](docs/COMPACT_EARLIER.md) |
+| Workers that recall instead of re-reading | [ORCHESTRATION.md](docs/ORCHESTRATION.md) |
+| Keeping the prompt cache warm while compacting | [CACHE_ALIGNMENT.md](docs/CACHE_ALIGNMENT.md) |
 | Aider chat history as input | [AIDER.md](docs/AIDER.md) |
 | Gemini CLI saved chats as input | [GEMINI_CLI.md](docs/GEMINI_CLI.md) |
+| ChatGPT plugin | [CHATGPT_PLUGIN.md](docs/CHATGPT_PLUGIN.md) |
 | The local ranker | [SPECIALIST.md](docs/SPECIALIST.md) |
-| Benchmarks | [BENCHMARKS.md](docs/BENCHMARKS.md), [REAL_SESSION_BENCHMARKS.md](docs/REAL_SESSION_BENCHMARKS.md), [benchmarks/](benchmarks/README.md) |
+| Evidence and benchmarks | [EVIDENCE.md](docs/EVIDENCE.md), [BENCHMARKS.md](docs/BENCHMARKS.md), [REAL_SESSION_BENCHMARKS.md](docs/REAL_SESSION_BENCHMARKS.md), [benchmarks/](benchmarks/README.md) |
+| Hostile input and compaction corner cases | [EDGE_CASES.md](docs/EDGE_CASES.md) |
 | Python API (`lcc.msi.compile`) | [msi-api.md](docs/lcc/msi-api.md) |
 | Architecture and decisions | [architecture.md](docs/architecture.md), [ADR 0010](docs/adr/0010-deterministic-first-preparation-model-assistance.md), [ADR index](docs/adr/README.md) |
 | Opt-in and deprecated providers | [JEV.md](docs/JEV.md), [LAYA.md](docs/LAYA.md) |
@@ -225,9 +263,8 @@ npm test                                   # Node API and hook tests
 python benchmarks/run_judge_bench.py --check --out /tmp/judge-bench
 ```
 
-The PyPI package named `lcc` is unrelated; this one is `local-context-compiler`.
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security: [SECURITY.md](SECURITY.md).
-Changes: [CHANGELOG.md](CHANGELOG.md).
+Changes: [CHANGELOG.md](CHANGELOG.md). Cite: [CITATION.cff](CITATION.cff).
 
 ## License
 
