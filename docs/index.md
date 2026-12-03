@@ -47,7 +47,7 @@ MCP (Claude Code, Cursor, Claude Desktop):
 - [Tool-call mode](TOOL_CALLS.md): compacting agent transcripts
 - [Cache alignment](CACHE_ALIGNMENT.md): compacting without paying more in cache invalidation than the cut saves
 - [Handoff](HANDOFF.md): `lcc handoff` writes what the next agent needs, from any agent tool
-- [Aider](AIDER.md) and [Gemini CLI](GEMINI_CLI.md) histories as input (the Gemini CLI reader is on `main` and ships in the next release)
+- [Aider](AIDER.md) and [Gemini CLI](GEMINI_CLI.md) histories as input
 - [Specialist v3](SPECIALIST.md): offline block ranker for structured transcripts
 - [Evidence](EVIDENCE.md): what has been measured, and how far it goes
 - [Real-session benchmarks](REAL_SESSION_BENCHMARKS.md): what each mode removed on real agent sessions

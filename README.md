@@ -22,14 +22,17 @@ lcc cuts what the model does not need, keeps everything else byte for byte, and 
 ```sh
 pip install "local-context-compiler[tiktoken]"   # the CLI is `lcc`
 lcc fetch-tokenizer                               # once: exact token counts
-lcc measure-session "$(ls -t ~/.claude/projects/*/*.jsonl | head -1)"   # your latest session
+lcc measure-session "$(ls -t ~/.claude/projects/*/*.jsonl | head -1)"   # preview your latest session
+lcc setup                                         # preview Claude Code settings; add --apply to write
 ```
 
-The last line reads your most recent Claude Code session, runs the rules modes offline in
-seconds and prints counts only. It changes nothing and sends nothing anywhere.
-`fetch-tokenizer` is the only lcc command that goes online; without it, counts are labelled
-approximate. The PyPI package is `local-context-compiler`: `pip install lcc` installs an
-unrelated astronomy package.
+`measure-session` reads your latest Claude Code session offline and prints counts only. It changes
+nothing and sends nothing anywhere. `lcc setup --apply` configures `~/.claude/settings.json` for
+the [Claude Code plugin](#install) (function-hook flag, `provider: rules` with `rulesMode: stashed`,
+tool permissions, recall hints and the session-start handoff offer) and keeps the original at
+`settings.json.before-lcc-setup`. `fetch-tokenizer` is the only lcc command that goes online;
+without it, counts are labelled approximate. The PyPI package is `local-context-compiler`:
+`pip install lcc` installs an unrelated astronomy package.
 
 ## `/compact` vs lcc
 
@@ -57,29 +60,26 @@ questions about removed content. A `/compact`-style summary of the same sessions
 right (our reimplementation of `/compact`, written by Opus); full and verbatim context got 98%.
 
 **Works with** Claude Code (plugin, hooks and session files) · Codex CLI (rollout files, MCP) ·
-Gemini CLI (saved chats, on `main`) · Aider (chat history, through a Python converter, text only) ·
+Gemini CLI (saved chats) · Aider (chat history, through a Python converter, text only) ·
 any stdio MCP client, such as Cursor or Claude Desktop.
 
 ## Features
-
-Items tagged `next` are on `main` and ship in the next release. `pip install` gives 1.4.0, which
-has everything else; to try them now, install from a clone (see [Development](#development)).
 
 | What | Command |
 | --- | --- |
 | See what each mode would cut from a session, counts only | `lcc measure-session <session.jsonl> --markdown` |
 | Compact a transcript verbatim, removed outputs stashed | `lcc compact <session.jsonl> -q "<objective>" --mode tool-calls --provider rules --rules-mode stashed -o out.json` |
 | Get a removed output back, hash-checked | `lcc recall <id>` |
-| Find a stashed output by what it holds (`next`) | `lcc stash search "<terms>"` |
+| Find a stashed output by what it holds | `lcc stash search "<terms>"` |
 | List, verify and clean the stash (dry run unless `--apply`) | `lcc stash ls`, `lcc stash verify <session.jsonl>`, `lcc stash gc` |
 | Tell the agent which stashed output a new prompt points at | `lcc hint "<prompt>" --transcript <session.jsonl>` |
 | Write a packet for the next agent: requests, edited files, last error, stash ids | `lcc handoff <session.jsonl>` |
-| Hand off this directory's latest Claude Code or Codex session (`next`) | `lcc handoff --latest` |
-| Set Claude Code up in one step: plugin options, permissions, hint and handoff hooks (`next`) | `lcc setup`, then `lcc setup --apply` |
+| Hand off this directory's latest Claude Code or Codex session | `lcc handoff --latest` |
+| Set Claude Code up in one step: plugin options, permissions, hint and handoff hooks | `lcc setup`, then `lcc setup --apply` |
 | See the context fill, with a `/compact` warning from 30 % | statusline `ctx 41% of 200k · /compact suggested` ([setup](docs/CLAUDE_CODE.md#receipt-ledger-and-statusline)) |
 | Ask why each block was kept or dropped | `lcc explain report.json --source notes.md` |
-| Measure a Gemini CLI saved chat (`next`) | `lcc measure-session ~/.gemini/tmp/<project-id>/chats/session-<id>.jsonl` |
-| Build the optional Rust engine for the deterministic paths, from a clone (`next`) | `cargo build --release --manifest-path rust/Cargo.toml` |
+| Measure a Gemini CLI saved chat | `lcc measure-session ~/.gemini/tmp/<project-id>/chats/session-<id>.jsonl` |
+| Build the optional Rust engine for the deterministic paths, from a clone | `cargo build --release --manifest-path rust/Cargo.toml` |
 
 The Rust build gives a standalone `lcc-rs` binary (`dedupe`, `score-specialist`, `optimize`) and
 a library that an editable install loads from `rust/target/release` when it is there
@@ -99,7 +99,7 @@ claude plugin install lcc@lcc --config provider=rules --config rulesMode=stashed
 
 Allow `mcp__plugin_lcc_lcc__recall` so the agent can get removed outputs back. When a pass
 fails or removes too little, the plugin hands over to the built-in summary and says so in a
-toast. On `main`, `lcc setup --apply` writes the flag, the plugin options, both permissions and
+toast. `lcc setup --apply` writes the flag, the plugin options, both permissions and
 the hint and handoff hooks into `~/.claude/settings.json`, and keeps the original next to it.
 Details: [Claude Code guide](docs/CLAUDE_CODE.md).
 
