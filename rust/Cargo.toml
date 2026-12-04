@@ -1,6 +1,6 @@
 [package]
 name = "lcc-rs"
-version = "1.5.0"
+version = "1.5.1"
 edition = "2021"
 description = "High-performance Rust accelerator and CLI for Local Context Compiler (LCC) deterministic paths"
 license = "MIT"
