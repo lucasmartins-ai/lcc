@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-04
+
+First PyPI release carrying all `1.5.0` changes. The `v1.5.0` tag was created on `00055ad` before
+PR #201 merged, so the PyPI publish guard rejected it and `1.5.0` was never uploaded; `1.5.1`
+publishes the merged tree cleanly without moving a published tag.
+
 ## [1.5.0] - 2026-12-03
 
 ### Added
@@ -1436,7 +1442,8 @@ response verification — those remain roadmap items (see `docs/roadmap.md`).
   `CODE_OF_CONDUCT.md`, the `docs/` set (architecture, evaluation, roadmap, release, ADRs),
   examples, and agent guidance (`CLAUDE.md`, `AGENTS.md`).
 
-[Unreleased]: https://github.com/lucasmartins-ai/lcc/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/lucasmartins-ai/lcc/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/lucasmartins-ai/lcc/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/lucasmartins-ai/lcc/compare/v1.2.0...v1.3.0
