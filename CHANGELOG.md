@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- **The nightly invariant fuzz no longer fails on a documented age threshold.** Since
+  2026-10-26, `test_an_unrelated_call_changes_no_other_decision` failed on some nights in
+  `stashed` mode. The property exempted a call whose age crosses `STALE_AFTER_MESSAGES`, but not
+  a lossless dedupe whose kept copy is that call. Once that copy goes stale, `stashed` stashes it,
+  and the earlier duplicate is kept whole, so one full copy stays either way. The property now
+  lets such a dedupe follow its copy and still checks the dedupe's own rules decision. Tests pin
+  the input that failed on 2026-12-07 and a minimal case. Compaction output is unchanged.
+
 ## [1.5.1] - 2026-12-04
 
 First PyPI release carrying all `1.5.0` changes. The `v1.5.0` tag was created on `00055ad` before
