@@ -11,6 +11,12 @@ with the garbage collector off (as ``timeit`` does); the ratio is the fastest la
 fastest small run. Each size has its own stash directory, so a cost that grows with the stash
 (one listing per stored blob, say) still shows: the large input fills a stash twice as big.
 
+What it does not time: writing a new blob. The stash is content-addressed, so after the warm-up
+every timed ``put`` finds its blob already there and only re-reads and touches it; the first
+write of a blob (``_write_private``) runs only in the untimed warm-up. The old measure missed it
+too: locally its best of 3 was a second or third run every time (6 of 6), after the first run
+had written the blobs and taken about twice as long.
+
 Until December 2026 it took the best of 3 runs of the small input and then of the large one,
 both in one stash. On some GitHub runners that read 2.4x to 2.9x for ``calls``/``stashed``, the
 case that writes a file per call, while the same host gave 1.9x to 2.1x with this measure (ten
