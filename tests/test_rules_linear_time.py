@@ -7,15 +7,16 @@ and a long transcript with many calls on the same files.
 
 How it is timed (``doubling_ratio``): one untimed run per size first, so caches and each size's
 stash are in their steady state; then ``ROUNDS`` rounds that alternate the two sizes, each run
-with the garbage collector off (as ``timeit`` does); the ratio is the fastest large run over the
-fastest small run. Each size has its own stash directory, so a cost that grows with the stash
-(one listing per stored blob, say) still shows: the large input fills a stash twice as big.
+right after a ``gc.collect()``, so every run starts from the same heap and the collections it
+causes stay in its time; the ratio is the fastest large run over the fastest small run. Each size
+has its own stash directory, so a cost that grows with the stash (one listing per stored blob, say)
+still shows: the large input fills a stash twice as big.
 
 What it does not time: writing a new blob. The stash is content-addressed, so after the warm-up
-every timed ``put`` finds its blob already there and only re-reads and touches it; the first
-write of a blob (``_write_private``) runs only in the untimed warm-up. The old measure missed it
-too: locally its best of 3 was a second or third run every time (6 of 6), after the first run
-had written the blobs and taken about twice as long.
+every timed ``put`` finds its blob already there: it re-reads the blob and rewrites its small
+sidecar, but the first write of the blob itself runs only in the untimed warm-up. The old measure
+missed it too: locally its best of 3 was a second or third run every time (6 of 6), after the first
+run had written the blobs and taken about twice as long.
 
 Until December 2026 it took the best of 3 runs of the small input and then of the large one,
 both in one stash. On some GitHub runners that read 2.4x to 2.9x for ``calls``/``stashed``, the
@@ -96,15 +97,9 @@ SHAPES = {"result": (run_in_result, 20_000), "goal": (run_in_goal, 20_000),
 
 def _timed(run: Callable[[], object]) -> int:
     gc.collect()
-    was_on = gc.isenabled()
-    gc.disable()
-    try:
-        started = time.perf_counter_ns()
-        run()
-        return time.perf_counter_ns() - started
-    finally:
-        if was_on:
-            gc.enable()
+    started = time.perf_counter_ns()
+    run()
+    return time.perf_counter_ns() - started
 
 
 def doubling_ratio(small: Callable[[], object], large: Callable[[], object]) -> tuple[float, str]:
