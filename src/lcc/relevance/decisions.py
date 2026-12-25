@@ -45,9 +45,9 @@ DECISIONS_CACHE_SCHEMA_VERSION = "relevance-decisions-1.1"
 #: Policy identity components. Bumped only when the corresponding logic changes; every
 #: component participates in the v1.2 cache key so a logic change is a cache epoch.
 POLICY_VERSION = "relevance-compaction-1.2"
-BLOCK_PARSER_VERSION = "blocks-1.0"
-PROTECTION_VERSION = "protection-1.2"
-RELATIONSHIP_VERSION = "relationships-1.2"
+BLOCK_PARSER_VERSION = "blocks-1.1"
+PROTECTION_VERSION = "protection-1.3"
+RELATIONSHIP_VERSION = "relationships-1.3"
 # NOTE: TRIM_POLICY_VERSION lives in lcc.relevance.trim (single source of truth) and is
 # re-exported here so identity builders do not need a second import.
 

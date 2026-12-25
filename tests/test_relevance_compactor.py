@@ -482,3 +482,154 @@ def test_report_dict_exposes_the_hardening_fields():
         "break_even_reuses",
     ):
         assert key in payload
+
+
+def test_quoted_speech_skips_code_yaml_and_single_quotes():
+    from lcc.relevance.blocks import split_blocks
+    from lcc.relevance.compactor import _deterministic_protection, _score_mechanically
+
+    assert (
+        _deterministic_protection(
+            "src/pkg00/mod.py:10:raise InsufficientStock('no stock')\n"
+            "src/pkg01/mod.py:11:assert order.status == 'pending'",
+            "en",
+        )
+        is None
+    )
+    yaml_block = (
+        "notifications:\n"
+        '  template: "%{repository}#%{build_number}"\n'
+        "env:\n"
+        '  dsn: "mysql:host=127.0.0.1;dbname=test"\n'
+    )
+    assert _deterministic_protection(yaml_block, "en") is None
+    assert (
+        _deterministic_protection('She said: "the form never loads on mobile".', "en")
+        == "quoted_speech_present"
+    )
+    assert (
+        _deterministic_protection("A customer wrote in the review: please cancel now.", "en")
+        == "quoted_speech_present"
+    )
+
+    # Legacy fold=False preserves pre-1.3 behavior for specialist-v3 feature parity.
+    blocks = split_blocks("raise InsufficientStock('no stock error message here')")
+    legacy = _score_mechanically(blocks, "where is stock", fold=False)
+    assert legacy[blocks[0].id][2] == "quoted_speech_present"
+
+
+def test_diagnostic_log_lines_survive_while_info_logs_drop():
+    lines = [
+        f"INFO app.worker routine heartbeat tick {i:02d} with standard padding"
+        for i in range(1, 41)
+    ]
+    lines.insert(20, "ERROR app.order payment rejected by gateway DB-PAY-17")
+    lines.insert(30, "WARNING app.order retry budget exhausted")
+    text = "\n".join(lines)
+
+    result = compact_context(
+        RelevanceCompactionRequest(
+            text=text,
+            question="Why did database timeout occur?",
+            provider="mechanical",
+            marker=False,
+        )
+    )
+    assert "DB-PAY-17" in result.compacted_text
+    assert "WARNING app.order retry budget exhausted" in result.compacted_text
+    assert result.report.blocks_dropped >= 1
+    assert any(d.reason == "diagnostic_log_signal" for d in result.report.decisions)
+
+
+def test_cjk_and_arabic_mechanical_compaction_drops_archive_noise():
+    zh_archive = "\n\n".join(
+        f"归档段落 {i}：常规状态记录，没有相关的操作事实。" for i in range(8)
+    )
+    zh_text = zh_archive + "\n\n月面仓库使用备份主机 DB-ZH-42，延迟低于 90 毫秒。\n\n" + zh_archive
+    zh_res = compact_context(
+        RelevanceCompactionRequest(
+            text=zh_text,
+            question="月面仓库的备份主机是哪一台？",
+            provider="mechanical",
+            marker=False,
+        )
+    )
+    assert "DB-ZH-42" in zh_res.compacted_text
+    assert zh_res.report.blocks_dropped == 16
+
+    jp_text = (
+        "通常のステータス記録です。関連する学習パラメータはありません。\n\n"
+        "Ideogram 4のDiTは34層で構成されています。\n\n"
+        "その他のセクションには一般的な設定説明のみが含まれています。"
+    )
+    jp_res = compact_context(
+        RelevanceCompactionRequest(
+            text=jp_text,
+            question="Ideogram 4のDiTは何層ですか？",
+            provider="mechanical",
+            marker=False,
+        )
+    )
+    assert "34層" in jp_res.compacted_text
+    assert jp_res.report.blocks_dropped >= 1
+
+    ar_archive = "\n\n".join(
+        f"فقرة الأرشيف {i}: سجل حالة روتيني بدون حقائق تشغيلية." for i in range(8)
+    )
+    ar_text = ar_archive + "\n\nمضيف النسخ الاحتياطي هو DB-AR-77 مع زمن استجابة منخفض.\n\n" + ar_archive
+    ar_res = compact_context(
+        RelevanceCompactionRequest(
+            text=ar_text,
+            question="ما هو مضيف النسخ الاحتياطي؟",
+            provider="mechanical",
+            marker=False,
+        )
+    )
+    assert "DB-AR-77" in ar_res.compacted_text
+    assert ar_res.report.blocks_dropped == 16
+
+
+def test_snake_case_identifier_matching_is_specific_but_prose_matches_parts():
+    lines = ["1|import os", "2|"]
+    for i in range(10):
+        base = 3 + i * 5
+        lines.extend(
+            [
+                f"{base}|def handler_{i}(request_payload):",
+                f"{base + 1}|    computed_value = request_payload.get('key_{i}', {i})",
+                f"{base + 2}|    return computed_value",
+                f"{base + 3}|",
+                f"{base + 4}|",
+            ]
+        )
+    source = "\n".join(lines) + "\n"
+    res_sym = compact_context(
+        RelevanceCompactionRequest(
+            text=source,
+            question="what does handler_7 do?",
+            provider="mechanical",
+            marker=False,
+        )
+    )
+    assert "def handler_7(" in res_sym.compacted_text
+    assert "def handler_0(" not in res_sym.compacted_text
+    assert res_sym.report.blocks_dropped >= 8
+
+    code_doc = (
+        "def configure_router():\n"
+        "    router_cache_budget = 3  # active setting for the gateway router\n"
+        "    return router_cache_budget\n\n"
+        "def unrelated_helper():\n"
+        "    office_lunch_menu = 'tacos'  # completely unrelated chatter padding padding\n"
+        "    return office_lunch_menu\n"
+    )
+    res_prose = compact_context(
+        RelevanceCompactionRequest(
+            text=code_doc,
+            question="cache budget",
+            provider="mechanical",
+            marker=False,
+        )
+    )
+    assert "router_cache_budget" in res_prose.compacted_text
+    assert "office_lunch_menu" not in res_prose.compacted_text
