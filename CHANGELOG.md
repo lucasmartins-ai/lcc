@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Mechanical relevance compactor segmentation, protection, and tokenization** (#206).
+  Line-oriented segmentation now splits monolithic line-numbered listings, test/build section
+  banners, and dense log/record dumps into scoreable blocks while preserving byte-exact
+  reconstruction; `quoted_speech_present` protection is narrowed to exclude single-quoted and
+  structured-block literals while preserving `diagnostic_log_signal` lines (`ERROR`/`WARN`/
+  `FATAL`/`CRITICAL`/`Traceback`/`FAILED`/`AssertionError`); non-Latin scripts use script-aware
+  `short_block` floors plus CJK bigram and Hangul tokenization; and `snake_case` query symbols
+  retain exact compound matching alongside sub-part matching against block text. Bumps sticky
+  decision-cache identity constants (`BLOCK_PARSER_VERSION = "blocks-1.1"`,
+  `PROTECTION_VERSION = "protection-1.3"`, `RELATIONSHIP_VERSION = "relationships-1.3"`),
+  starting a fresh cache epoch.
+
 ### Fixed
 
 - **The nightly invariant fuzz no longer fails on a documented age threshold.** Since

@@ -480,7 +480,8 @@ def _lexical_terms(
 # not a protection, it is a disabled compressor. The hazards those rules targeted
 # (negation_consent, numeric_precision, unit_conversion) already pass without them.
 
-#: Pre-1.3 quoted-speech matcher kept solely for ``specialist-v3`` feature parity (``fold=False``).
+#: Pre-1.3 quoted-speech matcher kept for ``specialist-v3`` feature parity (``fold=False``)
+#: and ``_classify_instruction_block`` embedded-quote detection.
 _LEGACY_QUOTED_SPEECH_RE = re.compile(
     r"[\u201c\"'][^\"\u201c\u201d]{12,}[\u201d\"']"
     r"|\b(?:wrote|said|reported|stated|asked|complained|replied)\b[^.]{0,40}:",
@@ -536,7 +537,7 @@ def _classify_instruction_block(text: str) -> str | None:
         return "embedded_instruction_data"
     if any(
         quote.start() <= instruction.start() < quote.end()
-        for quote in _QUOTED_SPEECH_RE.finditer(text)
+        for quote in _LEGACY_QUOTED_SPEECH_RE.finditer(text)
     ):
         return "embedded_instruction_data"
     return "standalone_instruction"
