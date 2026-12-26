@@ -131,7 +131,12 @@ def keep_question(block_id: str) -> dict[str, Any]:
     }
 
 
-_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?")
+_LEGACY_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?")
+_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:[-'_][A-Za-z0-9]+)*")
+_IDENT_PART_RE = re.compile(r"[a-z0-9]+")
+_CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\u30a0-\u30ff]+")
+_HANGUL_RE = re.compile(r"[\uac00-\ud7af]{2,}")
+_NON_LATIN_WORD_RE = re.compile(r"[\u0370-\u05ff\u0600-\u077f\u0900-\u0e7f]{3,}")
 _STOPWORDS = {
     "about", "after", "also", "and", "are", "can", "for", "from", "has", "have", "how",
     "into", "its", "our", "should", "that", "the", "their", "this", "was", "what", "when",
@@ -421,14 +426,37 @@ def fold_accents(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
-def _lexical_terms(text: str, *, fold: bool = True) -> set[str]:
+def _lexical_terms(
+    text: str, *, fold: bool = True, split_identifiers: bool = False
+) -> set[str]:
     """Content terms of ``text``. ``fold=False`` is the pre-1.2 ASCII-only tokenization, kept
     for ``specialist-v3`` features, which were computed that way at training time."""
     terms: set[str] = set()
-    for match in _WORD_RE.finditer(fold_accents(text) if fold else text.lower()):
+    if not fold:
+        for match in _LEGACY_WORD_RE.finditer(text.lower()):
+            term = match.group(0).strip("'")
+            if len(term) >= 3 and term not in _STOPWORDS:
+                terms.add(term)
+        return terms
+    folded = fold_accents(text)
+    for match in _WORD_RE.finditer(folded):
         term = match.group(0).strip("'")
         if len(term) >= 3 and term not in _STOPWORDS:
             terms.add(term)
+        if split_identifiers and "_" in term:
+            for part in _IDENT_PART_RE.findall(term):
+                if len(part) >= 3 and part not in _STOPWORDS:
+                    terms.add(part)
+    if not text.isascii():
+        # Extract CJK/Hangul from original bytes before NFKD decomposes Hangul syllables.
+        for match in _CJK_RUN_RE.finditer(text):
+            run = match.group(0)
+            for i in range(len(run) - 1):
+                terms.add(run[i : i + 2])
+        for match in _HANGUL_RE.finditer(text):
+            terms.add(match.group(0))
+        for match in _NON_LATIN_WORD_RE.finditer(folded):
+            terms.add(match.group(0))
     return terms
 
 
@@ -452,11 +480,36 @@ def _lexical_terms(text: str, *, fold: bool = True) -> set[str]:
 # not a protection, it is a disabled compressor. The hazards those rules targeted
 # (negation_consent, numeric_precision, unit_conversion) already pass without them.
 
-#: Third-party speech: it is evidence about what someone said, not background chatter.
-_QUOTED_SPEECH_RE = re.compile(
+#: Pre-1.3 quoted-speech matcher kept for ``specialist-v3`` feature parity (``fold=False``)
+#: and ``_classify_instruction_block`` embedded-quote detection.
+_LEGACY_QUOTED_SPEECH_RE = re.compile(
     r"[\u201c\"'][^\"\u201c\u201d]{12,}[\u201d\"']"
     r"|\b(?:wrote|said|reported|stated|asked|complained|replied)\b[^.]{0,40}:",
     re.IGNORECASE,
+)
+
+#: Third-party speech: it is evidence about what someone said, not background chatter.
+_SPEECH_ATTR_RE = re.compile(
+    r"\b(?:wrote|said|reported|stated|asked|complained|replied)\b[^.\r\n]{0,40}:",
+    re.IGNORECASE,
+)
+_CURLY_QUOTE_RE = re.compile(r"\u201c[^\u201c\u201d\r\n]{12,}\u201d")
+_QUOTED_SPEECH_RE = re.compile(
+    r"\u201c[^\u201c\u201d\r\n]{12,}\u201d"
+    r'|"(?=[^"\r\n]*\s[^"\r\n]*)[^"\r\n]{12,}"'
+    r"|\b(?:wrote|said|reported|stated|asked|complained|replied)\b[^.\r\n]{0,40}:",
+    re.IGNORECASE,
+)
+_DIAGNOSTIC_LOG_LINE_RE = re.compile(
+    r"^[ \t]*(?:(?:ERROR|WARNING|WARN|FATAL|CRITICAL)\b"
+    r"|Traceback \(most recent call last\):"
+    r"|FAILED\s+\S+"
+    r"|AssertionError\b"
+    r"|E[ \t]{2,}\S)",
+    re.MULTILINE,
+)
+_STRUCTURED_QUOTED_TYPES = frozenset(
+    {"code", "logs", "json", "yaml", "xml", "config", "markdown_table"}
 )
 
 _INSTRUCTION_CUE_RE = re.compile(
@@ -484,7 +537,7 @@ def _classify_instruction_block(text: str) -> str | None:
         return "embedded_instruction_data"
     if any(
         quote.start() <= instruction.start() < quote.end()
-        for quote in _QUOTED_SPEECH_RE.finditer(text)
+        for quote in _LEGACY_QUOTED_SPEECH_RE.finditer(text)
     ):
         return "embedded_instruction_data"
     return "standalone_instruction"
@@ -543,10 +596,22 @@ def _detect_language(text: str) -> str | None:
     return best
 
 
-def _deterministic_protection(block_text: str, question_language: str | None) -> str | None:
+def _deterministic_protection(
+    block_text: str, question_language: str | None, *, legacy_quoted: bool = False
+) -> str | None:
     """Return the reason a block must survive local scoring, or ``None`` when it may be judged."""
-    if _QUOTED_SPEECH_RE.search(block_text):
-        return "quoted_speech_present"
+    if legacy_quoted:
+        if _LEGACY_QUOTED_SPEECH_RE.search(block_text):
+            return "quoted_speech_present"
+    else:
+        ctype = detect_content_type(block_text)
+        if ctype in _STRUCTURED_QUOTED_TYPES:
+            if _SPEECH_ATTR_RE.search(block_text) or _CURLY_QUOTE_RE.search(block_text):
+                return "quoted_speech_present"
+        elif _QUOTED_SPEECH_RE.search(block_text):
+            return "quoted_speech_present"
+        if _DIAGNOSTIC_LOG_LINE_RE.search(block_text):
+            return "diagnostic_log_signal"
     block_language = _detect_language(block_text)
     if block_language and question_language and block_language != question_language:
         return f"evidence_in_{block_language}_not_{question_language}"
@@ -1230,10 +1295,18 @@ def _score_mechanically(
         return {block.id: (1.0, "mechanical", None) for block in blocks}
     results: dict[str, tuple[float, str, str | None]] = {}
     for block in blocks:
-        overlap = question_terms & _lexical_terms(block.text, fold=fold)
+        overlap = question_terms & _lexical_terms(
+            block.text, fold=fold, split_identifiers=fold
+        )
         denominator = max(1, min(6, len(question_terms)))
         score = round(min(1.0, len(overlap) / denominator), 2)
-        reason = _deterministic_protection(block.text, question_language) if protect else None
+        reason = (
+            _deterministic_protection(
+                block.text, question_language, legacy_quoted=not fold
+            )
+            if protect
+            else None
+        )
         results[block.id] = (score, "mechanical", reason)
     if protect:
         # Relational pass: a block linked by distinctive vocabulary to something we are keeping

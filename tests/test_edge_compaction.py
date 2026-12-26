@@ -338,7 +338,7 @@ def test_output_is_independent_of_hash_seed_and_locale() -> None:
 #: present, so a second pass over the output must keep the block again.
 INTRINSIC_KEEP = re.compile(
     r"^(lexical_overlap|short_block|keep_pattern|prefix_protect|tail_preserve|"
-    r"quoted_speech_present|evidence_in_\w+|high_risk_conservative_retention)$"
+    r"quoted_speech_present|diagnostic_log_signal|evidence_in_\w+|high_risk_conservative_retention)$"
 )
 
 

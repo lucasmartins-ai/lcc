@@ -26,8 +26,44 @@ from dataclasses import dataclass
 BLOCK_ID_RE = re.compile(r"^blk_[0-9]{4,}_[0-9a-f]{12}$")
 _FENCE_OPEN_RE = re.compile(r"^\ufeff?(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})")
 _LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
+_NUMBERED_LINE_RE = re.compile(r"^[ \t]*\d+(?:\||→)")
+_NUMBERED_BLANK_RE = re.compile(r"^[ \t]*\d+(?:\||→)[ \t]*(?:\r\n|\r|\n)?$")
+_SECTION_BANNER_RE = re.compile(
+    r"^[ \t]*(?:={5,}|-{5,}|_{5,})[^\r\n]*(?:={5,}|-{5,}|_{5,})[ \t]*$"
+)
+_RECORD_CHUNK_CHARS = 500
+_RECORD_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"^\S+:\d+:"),
+    re.compile(r"^[0-9a-f]{7,40}\s+\S"),
+    re.compile(
+        r"^(?:\d+\s+(?:silly|verbose|info|http|warn|error|notice|timing)\b"
+        r"|(?:INFO|DEBUG|WARN|WARNING|ERROR|TRACE|FATAL|CRITICAL)\b"
+        r"|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2})"
+    ),
+)
 DEFAULT_MIN_BLOCK_CHARS = 80
 DEFAULT_MAX_BLOCK_CHARS = 6000
+
+
+def _effective_block_chars(text: str) -> int:
+    """Information-density-adjusted length so CJK/RTL prose clears the short-block floor."""
+    if text.isascii():
+        return len(text)
+    total = 0
+    for ch in text:
+        cp = ord(ch)
+        if 0x3000 <= cp <= 0x9FFF or 0xAC00 <= cp <= 0xD7AF or 0xF900 <= cp <= 0xFAFF:
+            total += 4
+        elif (
+            0x0590 <= cp <= 0x06FF
+            or 0x0750 <= cp <= 0x077F
+            or 0x0900 <= cp <= 0x097F
+            or 0x0E00 <= cp <= 0x0E7F
+        ):
+            total += 2
+        else:
+            total += 1
+    return total
 
 
 @dataclass(frozen=True)
@@ -64,14 +100,12 @@ def _is_blank(line: str) -> bool:
     return line.strip() == ""
 
 
-def _atomic_spans(text: str) -> list[tuple[int, int]]:
-    """Split text into atomic spans: fenced code runs stay whole, plain text splits on blanks."""
-    lines = _split_lines(text)
-    spans: list[tuple[int, int]] = []
+def _atomic_span_ranges(text: str, lines: list[tuple[int, int]]) -> list[tuple[int, int, bool]]:
+    """Return ``(start_line_idx, end_line_idx, is_fenced)`` for each atomic span."""
+    ranges: list[tuple[int, int, bool]] = []
     i = 0
     n = len(lines)
     while i < n:
-        start = lines[i][0]
         line_text = text[lines[i][0] : lines[i][1]]
         if _is_blank(line_text):
             i += 1
@@ -92,7 +126,7 @@ def _atomic_spans(text: str) -> list[tuple[int, int]]:
                     break
                 j += 1
             end_line = closed if closed is not None else n - 1
-            spans.append((start, lines[end_line][1]))
+            ranges.append((i, end_line + 1, True))
             i = end_line + 1
             continue
         # Plain paragraph: consume lines until a blank line or a fence opener.
@@ -104,9 +138,93 @@ def _atomic_spans(text: str) -> list[tuple[int, int]]:
             if _FENCE_OPEN_RE.match(inner.rstrip("\r\n")):
                 break
             j += 1
-        spans.append((start, lines[j - 1][1]))
+        ranges.append((i, j, False))
         i = j
-    return spans
+    return ranges
+
+
+def _atomic_spans(text: str) -> list[tuple[int, int]]:
+    """Split text into atomic spans: fenced code runs stay whole, plain text splits on blanks."""
+    lines = _split_lines(text)
+    return [(lines[s][0], lines[e - 1][1]) for s, e, _ in _atomic_span_ranges(text, lines)]
+
+
+def _split_numbered_lines(
+    text: str, lines: list[tuple[int, int]], start_idx: int, end_idx: int
+) -> list[tuple[int, int]] | None:
+    """Split line-numbered source listings at numbered blank lines, or return ``None``."""
+    n_lines = end_idx - start_idx
+    if n_lines < 5:
+        return None
+    numbered = 0
+    is_num_blank: list[bool] = []
+    for k in range(start_idx, end_idx):
+        line_str = text[lines[k][0] : lines[k][1]]
+        if _NUMBERED_LINE_RE.match(line_str):
+            numbered += 1
+        is_num_blank.append(bool(_NUMBERED_BLANK_RE.match(line_str)))
+    if numbered * 10 < n_lines * 8 or not any(is_num_blank):
+        return None
+    last_nonblank = max((i for i, blank in enumerate(is_num_blank) if not blank), default=-1)
+    if last_nonblank == -1:
+        return None
+    sub_ranges: list[tuple[int, int]] = []
+    cur_start = 0
+    has_nonblank = False
+    i = 0
+    while i < n_lines:
+        if not is_num_blank[i]:
+            has_nonblank = True
+            i += 1
+            continue
+        j = i + 1
+        while j < n_lines and is_num_blank[j]:
+            j += 1
+        # Keep leading/trailing numbered blanks attached so no standalone blank-marker block forms.
+        if has_nonblank and j <= last_nonblank:
+            sub_ranges.append((start_idx + cur_start, start_idx + j))
+            cur_start = j
+            has_nonblank = False
+        i = j
+    if cur_start < n_lines:
+        sub_ranges.append((start_idx + cur_start, end_idx))
+    return sub_ranges
+
+
+def _split_section_banners(
+    text: str, lines: list[tuple[int, int]], start_idx: int, end_idx: int
+) -> list[tuple[int, int]]:
+    """Split plain spans right before test/build section banners."""
+    sub_ranges: list[tuple[int, int]] = []
+    cur_start = start_idx
+    for k in range(start_idx + 1, end_idx):
+        line_stripped = text[lines[k][0] : lines[k][1]].rstrip("\r\n")
+        if _SECTION_BANNER_RE.match(line_stripped):
+            sub_ranges.append((cur_start, k))
+            cur_start = k
+    sub_ranges.append((cur_start, end_idx))
+    return sub_ranges
+
+
+def _record_chunk_limit(
+    text: str,
+    lines: list[tuple[int, int]],
+    start_idx: int,
+    end_idx: int,
+    min_block_chars: int,
+    max_block_chars: int,
+) -> int:
+    """Use bounded chunks for dense line-oriented record dumps (logs, grep, git oneline)."""
+    n_lines = end_idx - start_idx
+    span_len = lines[end_idx - 1][1] - lines[start_idx][0]
+    if n_lines < 15 or span_len <= max(min_block_chars * 2, 600):
+        return max_block_chars
+    sub_lines = [text[lines[k][0] : lines[k][1]] for k in range(start_idx, end_idx)]
+    for pattern in _RECORD_PATTERNS:
+        hits = sum(1 for ln in sub_lines if pattern.match(ln))
+        if hits * 10 >= n_lines * 7:
+            return min(max_block_chars, max(_RECORD_CHUNK_CHARS, min_block_chars * 2))
+    return max_block_chars
 
 
 def _split_oversized(text: str, start: int, end: int, max_chars: int) -> list[tuple[int, int]]:
@@ -155,24 +273,44 @@ def split_blocks(
 ) -> list[TextBlock]:
     """Split ``text`` into deterministic, content-addressed blocks.
 
-    Blocks shorter than ``min_block_chars`` are marked protected with reason
-    ``short_block`` (callers keep them without spending a model call). Fenced code runs are
-    never split unless they exceed ``max_block_chars``, in which case they split at line
-    boundaries like any other oversized segment.
+    Blocks shorter than ``min_block_chars`` (density-adjusted for non-Latin scripts) are
+    marked protected with reason ``short_block`` (callers keep them without spending a model
+    call). Fenced code runs are never split unless they exceed ``max_block_chars``, in which
+    case they split at line boundaries like any other oversized segment.
     """
+    lines = _split_lines(text)
     spans: list[tuple[int, int]] = []
-    for start, end in _atomic_spans(text):
-        if end - start <= max_block_chars:
-            spans.append((start, end))
+    for start_idx, end_idx, is_fenced in _atomic_span_ranges(text, lines):
+        if is_fenced:
+            sub_ranges = [(start_idx, end_idx)]
         else:
-            spans.extend(_split_oversized(text, start, end, max_block_chars))
+            numbered = _split_numbered_lines(text, lines, start_idx, end_idx)
+            sub_ranges = (
+                numbered
+                if numbered is not None
+                else _split_section_banners(text, lines, start_idx, end_idx)
+            )
+        for s_idx, e_idx in sub_ranges:
+            sub_start = lines[s_idx][0]
+            sub_end = lines[e_idx - 1][1]
+            limit = (
+                max_block_chars
+                if is_fenced
+                else _record_chunk_limit(
+                    text, lines, s_idx, e_idx, min_block_chars, max_block_chars
+                )
+            )
+            if sub_end - sub_start <= limit:
+                spans.append((sub_start, sub_end))
+            else:
+                spans.extend(_split_oversized(text, sub_start, sub_end, limit))
 
-    line_starts = [line_start for line_start, _ in _split_lines(text)] or [0]
+    line_starts = [line_start for line_start, _ in lines] or [0]
     blocks: list[TextBlock] = []
     for index, (start, end) in enumerate(spans, start=1):
         chunk = text[start:end]
         line_start, line_end = _line_numbers(line_starts, text, start, end)
-        protected = len(chunk) < min_block_chars
+        protected = _effective_block_chars(chunk) < min_block_chars
         blocks.append(
             TextBlock(
                 id=block_id(index, chunk),

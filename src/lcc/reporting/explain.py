@@ -53,6 +53,7 @@ REASON_EXPLANATIONS: dict[str, str] = {
     "negation_or_exception_present": "carries a negation or an exception",
     "literal_value_present": "carries a literal value (number, unit, date or identifier)",
     "quoted_speech_present": "carries quoted third-party speech",
+    "diagnostic_log_signal": "carries an error, warning, or test-failure diagnostic line",
     # sufficiency + confidence + type-aware trim (ADR 0014)
     "semantic_sufficiency_restoration": "restored by sufficiency: linked to kept content",
     "high_risk_conservative_retention": "high-stakes content kept despite a low score",

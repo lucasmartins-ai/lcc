@@ -23,7 +23,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-RELATIONSHIP_VERSION = "relationships-1.2"
+RELATIONSHIP_VERSION = "relationships-1.3"
 #: A term in more blocks than this is session boilerplate, not a link between two of them.
 MAX_TERM_BLOCKS = 64
 
@@ -147,6 +147,9 @@ _NEGATION_RE = re.compile(
     re.IGNORECASE,
 )
 _WORD_RE = re.compile(r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?")
+_CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\u30a0-\u30ff]+")
+_HANGUL_RE = re.compile(r"[\uac00-\ud7af]{2,}")
+_NON_LATIN_WORD_RE = re.compile(r"[\u0370-\u05ff\u0600-\u077f\u0900-\u0e7f]{3,}")
 _STOPWORDS = frozenset(
     {"about", "after", "also", "and", "are", "can", "for", "from", "has", "have", "how",
      "into", "its", "our", "should", "that", "the", "their", "this", "was", "what", "when",
@@ -168,6 +171,15 @@ def _terms(text: str) -> set[str]:
         t = raw.strip("'")
         if len(t) >= 4 and t not in stopwords:
             out.add(t)
+    if not text.isascii():
+        for match in _CJK_RUN_RE.finditer(text):
+            run = match.group(0)
+            for i in range(len(run) - 1):
+                out.add(run[i : i + 2])
+        for match in _HANGUL_RE.finditer(text):
+            out.add(match.group(0))
+        for match in _NON_LATIN_WORD_RE.finditer(folded):
+            out.add(match.group(0))
     return out
 
 
